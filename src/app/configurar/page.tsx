@@ -17,8 +17,8 @@ export default function Configurar() {
         <ol className="mt-6 list-decimal space-y-3 pl-5 text-sm">
           <li>No Supabase, abra <b>SQL Editor</b> e rode o arquivo <code>supabase/schema.sql</code> do repositório.</li>
           <li>
-            Em <b>Project Settings → API</b>, copie a URL e as chaves para <code>NEXT_PUBLIC_SUPABASE_URL</code>,{" "}
-            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> e <code>SUPABASE_SERVICE_ROLE_KEY</code>.
+            Em <b>Project Settings → API Keys</b>, copie a URL para <code>NEXT_PUBLIC_SUPABASE_URL</code>, a <b>Publishable key</b> para{" "}
+            <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> e a <b>Secret key</b> para <code>SUPABASE_SECRET_KEY</code>.
           </li>
           <li>Em <b>Authentication → Users</b>, crie o primeiro usuário: ele vira administrador automaticamente.</li>
         </ol>

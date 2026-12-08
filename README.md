@@ -27,7 +27,7 @@ Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
 
 1. No painel do Supabase, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
 2. Em **Authentication → Users → Add user**, crie o seu usuário (e-mail e senha). **O primeiro usuário vira administrador.**
-3. Em **Project Settings → API**, copie a *Project URL*, a chave *anon/public* e a chave *service_role*.
+3. Em **Project Settings → API Keys**, copie a *Project URL*, a **Publishable key** (`sb_publishable_…`) e a **Secret key** (`sb_secret_…`).
 
 ### 2. Rodar no computador (opcional)
 
@@ -44,7 +44,10 @@ Abra http://localhost:3000.
 
 1. Em [vercel.com/new](https://vercel.com/new), importe o repositório `eduardo3071/Kenlo-Imob-Essense`.
 2. Em **Environment Variables**, cadastre as variáveis do `.env.example`:
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ← Publishable key
+   - `SUPABASE_SECRET_KEY` ← Secret key (fica só no servidor)
+   - Os nomes antigos `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` também funcionam, caso já tenham sido cadastrados assim.
    - `KENLO_FEED_URL` (opcional, pode ser salva na tela Configurações)
    - `CRON_SECRET` e `LEADS_API_TOKEN` (textos aleatórios longos)
 3. Clique em **Deploy**.

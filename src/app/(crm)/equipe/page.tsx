@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getEquipe, getSessao } from "@/lib/auth";
+import { secretKeyConfigurada } from "@/lib/supabase/server";
 import { BotaoEnviar, Janela } from "@/components/client";
 import { Cabecalho, Selo } from "@/components/ui";
 import { ROTULOS } from "@/lib/format";
@@ -13,7 +14,7 @@ export default async function EquipePage() {
   const { isAdmin, user } = await getSessao();
   if (!isAdmin) redirect("/");
   const equipe = await getEquipe();
-  const temServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const temServiceRole = secretKeyConfigurada();
 
   return (
     <>
@@ -26,7 +27,7 @@ export default async function EquipePage() {
               <NovoUsuario />
             </Janela>
           ) : (
-            <span className="text-xs text-grafite/50">Configure SUPABASE_SERVICE_ROLE_KEY para criar usuários por aqui.</span>
+            <span className="text-xs text-grafite/50">Configure SUPABASE_SECRET_KEY (Secret key do Supabase) para criar usuários por aqui.</span>
           )
         }
       />
