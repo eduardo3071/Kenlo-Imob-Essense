@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { exigirAdmin } from "@/lib/auth";
 import { baixarFeed, sincronizarKenlo } from "@/lib/kenlo";
+import { importarCsvKenlo } from "@/lib/kenlo-csv";
 import { inteiro, texto } from "@/lib/format";
 
 type Estado = { ok?: string; erro?: string };
@@ -19,7 +20,21 @@ export async function sincronizarAgora(_: Estado, f: FormData): Promise<Estado> 
     let xml: string;
     const arquivo = f.get("arquivo");
     if (arquivo instanceof File && arquivo.size > 0) {
-      xml = await arquivo.text();
+      const buf = await arquivo.arrayBuffer();
+      const inicio = new TextDecoder("latin1").decode(buf.slice(0, 200)).trimStart();
+      if (/\.(csv|txt)$/i.test(arquivo.name) || !inicio.startsWith("<")) {
+        const r = await importarCsvKenlo(supabase, buf);
+        revalidatePath("/imoveis");
+        revalidatePath("/configuracoes");
+        return {
+          ok:
+            `Planilha importada: ${r.total} imóveis · ${r.criados} novos · ${r.atualizados} atualizados${r.erros ? ` · ${r.erros} com erro` : ""}` +
+            ` · ${r.ligados} ligados ao corretor captador.` +
+            (r.semCadastro.length ? ` Captadores sem usuário no CRM: ${r.semCadastro.join(", ")}.` : "") +
+            " A planilha não traz fotos nem descrição: elas virão pelo feed XML ou pelo cadastro do imóvel.",
+        };
+      }
+      xml = new TextDecoder("utf-8").decode(buf);
     } else {
       const { data } = await supabase.from("configuracoes").select("valor").eq("chave", "kenlo_feed_url").maybeSingle();
       const url = data?.valor || process.env.KENLO_FEED_URL;

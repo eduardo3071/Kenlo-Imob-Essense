@@ -220,9 +220,26 @@ export function lerFeed(xml: string): { formato: string; imoveis: Novo[] } {
   throw new Error("Formato de XML não reconhecido. Use o feed VRSync (Viva Real/ZAP) ou o XML de carga do Kenlo.");
 }
 
-/** Importa/atualiza os imóveis (chave: código). Imóveis removidos do feed viram "inativo". */
+/** Importa/atualiza os imóveis do feed XML (chave: código). Imóveis removidos do feed viram "inativo". */
 export async function sincronizarKenlo(supabase: SupabaseClient, xml: string, opcoes: { inativarAusentes?: boolean } = {}) {
   const { formato, imoveis } = lerFeed(xml);
+  return importarImoveis(supabase, formato, imoveis, opcoes);
+}
+
+/** Registro de imóvel vindo do Kenlo (XML completo ou planilha parcial). */
+export type RegistroKenlo = Partial<Novo> & { codigo: string; titulo: string };
+
+/**
+ * Grava os imóveis no banco (chave: código).
+ * Campos ausentes no registro não são alterados nos imóveis existentes.
+ * `preservarNosExistentes` lista campos que só são preenchidos em imóveis novos.
+ */
+export async function importarImoveis(
+  supabase: SupabaseClient,
+  formato: string,
+  imoveis: RegistroKenlo[],
+  opcoes: { inativarAusentes?: boolean; preservarNosExistentes?: (keyof Novo)[] } = {},
+) {
   const codigos = imoveis.map((i) => i.codigo);
   const existentes = new Set<string>();
   for (let n = 0; n < codigos.length; n += 500) {
@@ -235,7 +252,10 @@ export async function sincronizarKenlo(supabase: SupabaseClient, xml: string, op
   // Novos entram como "disponível"; nos existentes o status definido no CRM
   // (reservado, vendido…) é preservado.
   const novos = imoveis.filter((i) => !existentes.has(i.codigo)).map((i) => ({ ...i, status: "disponivel" as const }));
-  const atuais = imoveis.filter((i) => existentes.has(i.codigo));
+  const preservar = opcoes.preservarNosExistentes ?? [];
+  const atuais = imoveis
+    .filter((i) => existentes.has(i.codigo))
+    .map((i) => Object.fromEntries(Object.entries(i).filter(([k]) => !preservar.includes(k as keyof Novo))) as RegistroKenlo);
   for (const grupo of [novos, atuais]) {
     for (let n = 0; n < grupo.length; n += 200) {
       const lote = grupo.slice(n, n + 200);
