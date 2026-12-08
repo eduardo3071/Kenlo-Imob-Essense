@@ -285,7 +285,7 @@ create policy "imoveis_fotos_apagar" on storage.objects for delete to authentica
 -- updated_at automático
 -- ---------------------------------------------------------------------
 create or replace function public.set_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin new.updated_at = now(); return new; end $$;
 
 do $$
@@ -347,3 +347,16 @@ drop policy if exists "config_ler" on public.configuracoes;
 create policy "config_ler" on public.configuracoes for select to authenticated using (public.is_member());
 drop policy if exists "config_admin" on public.configuracoes;
 create policy "config_admin" on public.configuracoes for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ---------------------------------------------------------------------
+-- Permissões das funções (recomendações do verificador de segurança)
+-- Funções de gatilho não podem ser chamadas pela API; as de checagem de
+-- acesso só por usuários logados (as regras RLS dependem delas).
+-- ---------------------------------------------------------------------
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.proteger_cargo() from public, anon, authenticated;
+revoke execute on function public.set_updated_at() from public, anon, authenticated;
+revoke execute on function public.is_admin() from public, anon;
+revoke execute on function public.is_member() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_member() to authenticated;
