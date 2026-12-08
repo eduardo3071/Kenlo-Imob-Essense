@@ -1,0 +1,349 @@
+-- =====================================================================
+-- CRM Essense Imóveis — esquema do banco (Supabase / PostgreSQL)
+-- Rode este arquivo inteiro no Supabase: SQL Editor > New query > Run.
+-- Pode ser executado mais de uma vez (idempotente).
+-- =====================================================================
+
+create extension if not exists "pgcrypto";
+
+-- ---------------------------------------------------------------------
+-- Perfis (usuários do CRM: administradores, gerentes e corretores)
+-- ---------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nome text not null default '',
+  email text,
+  telefone text,
+  creci text,
+  cargo text not null default 'corretor' check (cargo in ('admin','gerente','corretor')),
+  ativo boolean not null default true,
+  meta_mensal numeric(14,2) default 0,
+  created_at timestamptz not null default now()
+);
+
+-- Cria o perfil automaticamente quando um usuário é criado no Auth.
+-- O primeiro usuário do sistema vira administrador.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, nome, email, cargo)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data->>'nome', split_part(new.email, '@', 1)),
+    new.email,
+    case when (select count(*) from public.profiles) = 0 then 'admin'
+         else coalesce(new.raw_user_meta_data->>'cargo', 'corretor') end
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and cargo in ('admin','gerente') and ativo);
+$$;
+
+-- ---------------------------------------------------------------------
+-- Contatos: leads, clientes e proprietários
+-- ---------------------------------------------------------------------
+create table if not exists public.contatos (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  email text,
+  telefone text,
+  whatsapp text,
+  cpf_cnpj text,
+  data_nascimento date,
+  profissao text,
+  tipo text not null default 'lead' check (tipo in ('lead','cliente','proprietario')),
+  origem text default 'manual',
+  temperatura text default 'morno' check (temperatura in ('frio','morno','quente')),
+  interesse text default 'compra' check (interesse in ('compra','locacao','ambos','venda_imovel')),
+  tipo_imovel_interesse text,
+  orcamento_min numeric(14,2),
+  orcamento_max numeric(14,2),
+  quartos_min int,
+  bairros_interesse text,
+  cidade text,
+  observacoes text,
+  corretor_id uuid references public.profiles(id) on delete set null,
+  imovel_interesse_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists contatos_corretor_idx on public.contatos(corretor_id);
+create index if not exists contatos_tipo_idx on public.contatos(tipo);
+
+-- ---------------------------------------------------------------------
+-- Imóveis (manuais ou importados do feed XML do Kenlo)
+-- ---------------------------------------------------------------------
+create table if not exists public.imoveis (
+  id uuid primary key default gen_random_uuid(),
+  codigo text unique,
+  origem text not null default 'manual' check (origem in ('manual','kenlo')),
+  titulo text not null,
+  tipo text default 'Apartamento',
+  finalidade text not null default 'venda' check (finalidade in ('venda','locacao','venda_locacao')),
+  status text not null default 'disponivel' check (status in ('disponivel','reservado','vendido','alugado','inativo')),
+  valor_venda numeric(14,2),
+  valor_locacao numeric(14,2),
+  condominio numeric(12,2),
+  iptu numeric(12,2),
+  area_util numeric(10,2),
+  area_total numeric(10,2),
+  quartos int,
+  suites int,
+  banheiros int,
+  vagas int,
+  endereco text,
+  numero text,
+  complemento text,
+  bairro text,
+  cidade text,
+  uf text,
+  cep text,
+  latitude double precision,
+  longitude double precision,
+  descricao text,
+  caracteristicas text[] not null default '{}',
+  fotos text[] not null default '{}',
+  destaque boolean not null default false,
+  corretor_id uuid references public.profiles(id) on delete set null,
+  proprietario_id uuid references public.contatos(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists imoveis_status_idx on public.imoveis(status);
+create index if not exists imoveis_bairro_idx on public.imoveis(bairro);
+
+do $$ begin
+  alter table public.contatos
+    add constraint contatos_imovel_interesse_fk foreign key (imovel_interesse_id)
+    references public.imoveis(id) on delete set null;
+exception when duplicate_object then null; end $$;
+
+-- ---------------------------------------------------------------------
+-- Funil de vendas: etapas e negócios
+-- ---------------------------------------------------------------------
+create table if not exists public.etapas_funil (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ordem int not null default 0,
+  cor text not null default '#2A5546',
+  probabilidade int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+insert into public.etapas_funil (nome, ordem, cor, probabilidade)
+select * from (values
+  ('Novo lead', 1, '#9AA5A0', 10),
+  ('Em atendimento', 2, '#2A5546', 20),
+  ('Visita agendada', 3, '#3D7A66', 40),
+  ('Proposta', 4, '#BF8858', 60),
+  ('Negociação', 5, '#A86F3F', 80),
+  ('Fechamento', 6, '#0B3D34', 95)
+) as v(nome, ordem, cor, probabilidade)
+where not exists (select 1 from public.etapas_funil);
+
+create table if not exists public.negocios (
+  id uuid primary key default gen_random_uuid(),
+  titulo text not null,
+  contato_id uuid references public.contatos(id) on delete cascade,
+  imovel_id uuid references public.imoveis(id) on delete set null,
+  corretor_id uuid references public.profiles(id) on delete set null,
+  etapa_id uuid references public.etapas_funil(id) on delete set null,
+  tipo text not null default 'venda' check (tipo in ('venda','locacao')),
+  valor numeric(14,2),
+  status text not null default 'aberto' check (status in ('aberto','ganho','perdido')),
+  motivo_perda text,
+  previsao_fechamento date,
+  fechado_em timestamptz,
+  observacoes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists negocios_etapa_idx on public.negocios(etapa_id);
+create index if not exists negocios_status_idx on public.negocios(status);
+
+-- ---------------------------------------------------------------------
+-- Agenda / atividades (visitas, ligações, reuniões, tarefas)
+-- ---------------------------------------------------------------------
+create table if not exists public.atividades (
+  id uuid primary key default gen_random_uuid(),
+  tipo text not null default 'tarefa' check (tipo in ('ligacao','visita','reuniao','email','whatsapp','tarefa')),
+  titulo text not null,
+  descricao text,
+  data_hora timestamptz not null default now(),
+  duracao_min int default 60,
+  concluida boolean not null default false,
+  contato_id uuid references public.contatos(id) on delete cascade,
+  imovel_id uuid references public.imoveis(id) on delete set null,
+  negocio_id uuid references public.negocios(id) on delete cascade,
+  corretor_id uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists atividades_data_idx on public.atividades(data_hora);
+
+-- ---------------------------------------------------------------------
+-- Histórico / anotações (linha do tempo do contato e do negócio)
+-- ---------------------------------------------------------------------
+create table if not exists public.interacoes (
+  id uuid primary key default gen_random_uuid(),
+  contato_id uuid references public.contatos(id) on delete cascade,
+  negocio_id uuid references public.negocios(id) on delete cascade,
+  autor_id uuid references public.profiles(id) on delete set null,
+  tipo text not null default 'nota',
+  texto text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists interacoes_contato_idx on public.interacoes(contato_id);
+
+-- ---------------------------------------------------------------------
+-- Propostas
+-- ---------------------------------------------------------------------
+create table if not exists public.propostas (
+  id uuid primary key default gen_random_uuid(),
+  negocio_id uuid references public.negocios(id) on delete cascade,
+  imovel_id uuid references public.imoveis(id) on delete set null,
+  contato_id uuid references public.contatos(id) on delete set null,
+  valor numeric(14,2) not null,
+  forma_pagamento text,
+  condicoes text,
+  validade date,
+  status text not null default 'enviada' check (status in ('rascunho','enviada','contraproposta','aceita','recusada')),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Contratos (venda e locação) e comissões
+-- ---------------------------------------------------------------------
+create table if not exists public.contratos (
+  id uuid primary key default gen_random_uuid(),
+  numero text,
+  tipo text not null default 'venda' check (tipo in ('venda','locacao','administracao')),
+  negocio_id uuid references public.negocios(id) on delete set null,
+  imovel_id uuid references public.imoveis(id) on delete set null,
+  cliente_id uuid references public.contatos(id) on delete set null,
+  proprietario_id uuid references public.contatos(id) on delete set null,
+  corretor_id uuid references public.profiles(id) on delete set null,
+  valor numeric(14,2) not null default 0,
+  comissao_percentual numeric(5,2) default 6,
+  valor_comissao numeric(14,2),
+  comissao_paga boolean not null default false,
+  data_assinatura date,
+  inicio_vigencia date,
+  fim_vigencia date,
+  dia_vencimento int,
+  indice_reajuste text,
+  status text not null default 'rascunho' check (status in ('rascunho','assinado','vigente','encerrado','cancelado')),
+  observacoes text,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Configurações e log de importação do Kenlo
+-- ---------------------------------------------------------------------
+create table if not exists public.configuracoes (
+  chave text primary key,
+  valor text,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.importacoes (
+  id uuid primary key default gen_random_uuid(),
+  origem text not null default 'kenlo',
+  formato text,
+  total int default 0,
+  criados int default 0,
+  atualizados int default 0,
+  erros int default 0,
+  mensagem text,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Armazenamento das fotos de imóveis (Supabase Storage, bucket público)
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('imoveis', 'imoveis', true)
+on conflict (id) do nothing;
+
+drop policy if exists "imoveis_fotos_ler" on storage.objects;
+create policy "imoveis_fotos_ler" on storage.objects for select using (bucket_id = 'imoveis');
+drop policy if exists "imoveis_fotos_enviar" on storage.objects;
+create policy "imoveis_fotos_enviar" on storage.objects for insert to authenticated with check (bucket_id = 'imoveis');
+drop policy if exists "imoveis_fotos_apagar" on storage.objects;
+create policy "imoveis_fotos_apagar" on storage.objects for delete to authenticated using (bucket_id = 'imoveis');
+
+-- ---------------------------------------------------------------------
+-- updated_at automático
+-- ---------------------------------------------------------------------
+create or replace function public.set_updated_at()
+returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['contatos','imoveis','negocios'] loop
+    execute format('drop trigger if exists %I_updated_at on public.%I', t, t);
+    execute format('create trigger %I_updated_at before update on public.%I for each row execute function public.set_updated_at()', t, t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Segurança (RLS): só usuários logados e ativos acessam o CRM.
+-- Equipe, etapas do funil e configurações só são alteradas por admin/gerente.
+-- ---------------------------------------------------------------------
+create or replace function public.is_member()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and ativo);
+$$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['contatos','imoveis','negocios','atividades','interacoes','propostas','contratos','importacoes'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "membros_crm" on public.%I', t);
+    execute format('create policy "membros_crm" on public.%I for all to authenticated using (public.is_member()) with check (public.is_member())', t);
+  end loop;
+end $$;
+
+alter table public.profiles enable row level security;
+drop policy if exists "profiles_ler" on public.profiles;
+create policy "profiles_ler" on public.profiles for select to authenticated using (public.is_member() or id = auth.uid());
+drop policy if exists "profiles_editar" on public.profiles;
+create policy "profiles_editar" on public.profiles for update to authenticated using (id = auth.uid() or public.is_admin());
+
+-- Corretor pode editar o próprio perfil, mas não o próprio cargo nem o status.
+create or replace function public.proteger_cargo()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin()
+     and (new.cargo is distinct from old.cargo or new.ativo is distinct from old.ativo) then
+    raise exception 'Apenas administradores podem alterar cargo ou status.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_proteger_cargo on public.profiles;
+create trigger profiles_proteger_cargo before update on public.profiles
+  for each row execute function public.proteger_cargo();
+
+alter table public.etapas_funil enable row level security;
+drop policy if exists "etapas_ler" on public.etapas_funil;
+create policy "etapas_ler" on public.etapas_funil for select to authenticated using (public.is_member());
+drop policy if exists "etapas_admin" on public.etapas_funil;
+create policy "etapas_admin" on public.etapas_funil for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+alter table public.configuracoes enable row level security;
+drop policy if exists "config_ler" on public.configuracoes;
+create policy "config_ler" on public.configuracoes for select to authenticated using (public.is_member());
+drop policy if exists "config_admin" on public.configuracoes;
+create policy "config_admin" on public.configuracoes for all to authenticated using (public.is_admin()) with check (public.is_admin());

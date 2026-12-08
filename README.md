@@ -1,0 +1,69 @@
+# CRM Essense Imóveis
+
+CRM de gestão de vendas e locação da **Essense Negócios Imobiliários**, com a identidade visual da marca (logo, fonte PGF Now e cores oficiais), integrado ao **Kenlo Imob** pelo feed XML de imóveis.
+
+Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
+
+## Funcionalidades
+
+| Módulo | O que faz |
+| --- | --- |
+| **Painel** | Leads do mês, negócios em andamento, vendas do mês, imóveis disponíveis, meta do corretor, funil resumido, agenda do dia e leads recentes |
+| **Leads e clientes** | Cadastro de leads, clientes e proprietários; filtros (tipo, temperatura, origem, corretor); ficha com histórico, WhatsApp/ligação/e-mail em um clique, perfil de interesse e **imóveis compatíveis** |
+| **Funil de vendas** | Quadro kanban com **arrastar e soltar**, valor por etapa, previsão ponderada, dias parados; negócio com etapas, propostas, atividades, histórico, ganho/perdido com motivo |
+| **Imóveis** | Carteira em grade ou lista, filtros, galeria de fotos, upload de fotos, compartilhar por WhatsApp, mapa, status, proprietário e captador |
+| **Agenda** | Semana da equipe ou do corretor, visitas/ligações/reuniões/tarefas, atividades atrasadas |
+| **Propostas** | Propostas e contrapropostas, desconto sobre o pedido, aceite atualiza o valor do negócio |
+| **Contratos** | Compra e venda, locação e administração; numeração automática; comissões (a receber/recebidas); locações vencendo; **documento pronto para imprimir/PDF** com a marca |
+| **Relatórios** | Ranking de corretores, leads por origem, funil de conversão, vendas por mês, motivos de perda |
+| **Equipe** (admin) | Criar usuários, cargos (admin, gerente, corretor), CRECI, metas, ativar/desativar |
+| **Configurações** (admin) | Integração Kenlo (URL do feed, sincronizar agora, importar arquivo XML, histórico), etapas do funil personalizáveis, API de captação de leads |
+| **Busca global** | Leads, negócios e imóveis por nome, telefone, código, bairro… |
+| **API de leads** | `POST /api/leads` recebe leads do site, landing pages, portais e automações e cria o negócio no funil |
+
+## Como colocar no ar
+
+### 1. Banco de dados (Supabase)
+
+1. No painel do Supabase, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
+2. Em **Authentication → Users → Add user**, crie o seu usuário (e-mail e senha). **O primeiro usuário vira administrador.**
+3. Em **Project Settings → API**, copie a *Project URL*, a chave *anon/public* e a chave *service_role*.
+
+### 2. Rodar no computador (opcional)
+
+Copie `.env.example` para `.env.local`, preencha as chaves e rode:
+
+```powershell
+npm install
+npm run dev
+```
+
+Abra http://localhost:3000.
+
+### 3. Publicar no Vercel
+
+1. Em [vercel.com/new](https://vercel.com/new), importe o repositório `eduardo3071/Kenlo-Imob-Essense`.
+2. Em **Environment Variables**, cadastre as variáveis do `.env.example`:
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - `KENLO_FEED_URL` (opcional, pode ser salva na tela Configurações)
+   - `CRON_SECRET` e `LEADS_API_TOKEN` (textos aleatórios longos)
+3. Clique em **Deploy**.
+4. No Supabase, em **Authentication → URL Configuration**, coloque o endereço do Vercel em *Site URL*, para que os links de recuperação de senha funcionem.
+
+### 4. Conectar o Kenlo
+
+No Kenlo Imob, pegue a URL do XML de integração com portais (formato VRSync / Viva Real–ZAP ou XML de carga). No CRM, abra **Configurações → Integração Kenlo**, salve a URL e clique em **Sincronizar agora**. Depois disso o Vercel sincroniza todo dia às 6h (horário de Brasília), conforme o `vercel.json`.
+
+- Imóveis novos entram como *Disponível*.
+- Nos imóveis existentes, preço, descrição e fotos são atualizados, mas o status do CRM (reservado, vendido…) é mantido.
+- Imóveis que saíram do feed viram *Inativo*.
+
+## Estrutura
+
+```
+src/app/(crm)/      telas do CRM (painel, contatos, funil, imoveis, agenda, propostas, contratos, relatorios, equipe, configuracoes)
+src/app/api/        API de leads e cron de sincronização do Kenlo
+src/lib/kenlo.ts    leitor do feed XML do Kenlo (VRSync e Carga)
+supabase/schema.sql tabelas, regras de segurança (RLS) e bucket de fotos
+public/brand/       logos Essense      src/fonts/  fonte PGF Now
+```
