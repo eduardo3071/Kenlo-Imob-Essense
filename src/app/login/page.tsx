@@ -29,7 +29,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="w-full max-w-sm">
           <img src="/brand/logo-vertical.png" alt="Essense Negócios Imobiliários" className="mx-auto mb-10 h-28 w-auto lg:hidden" />
           <h2 className="text-2xl font-medium text-verde-900">Boas-vindas!</h2>
-          <p className="mt-1 mb-8 text-sm text-grafite/60">Entre com seu e-mail e senha da equipe Essense.</p>
           <LoginForm next={typeof next === "string" ? next : "/"} erroInicial={typeof erro === "string" ? erro : undefined} />
         </div>
       </section>

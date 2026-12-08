@@ -18,12 +18,18 @@ export async function criarUsuario(_: Estado, f: FormData): Promise<Estado> {
       email,
       password: senha,
       email_confirm: true,
-      user_metadata: { nome: texto(f.get("nome")), cargo: texto(f.get("cargo")) ?? "corretor" },
+      user_metadata: { nome: texto(f.get("nome")) },
     });
     if (error) return { erro: error.message.includes("already") ? "Já existe um usuário com este e-mail." : error.message };
     await admin
       .from("profiles")
-      .update({ nome: texto(f.get("nome")) ?? email, telefone: texto(f.get("telefone")), creci: texto(f.get("creci")), cargo: texto(f.get("cargo")) ?? "corretor" })
+      .update({
+        nome: texto(f.get("nome")) ?? email,
+        telefone: texto(f.get("telefone")),
+        creci: texto(f.get("creci")),
+        cargo: texto(f.get("cargo")) ?? "corretor",
+        ativo: true, // criado pelo administrador: já entra liberado
+      })
       .eq("id", data.user.id);
     revalidatePath("/equipe");
     return { ok: `Usuário ${email} criado. Envie a senha provisória para a pessoa; ela pode trocá-la em Meu perfil.` };
@@ -44,6 +50,17 @@ export async function atualizarMembro(f: FormData) {
       creci: texto(f.get("creci")),
     })
     .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/equipe");
+}
+
+export async function aprovarMembro(f: FormData) {
+  const { supabase } = await exigirAdmin();
+  const cargo = texto(f.get("cargo")) ?? "corretor";
+  const { error } = await supabase
+    .from("profiles")
+    .update({ ativo: true, cargo: ["admin", "gerente", "corretor"].includes(cargo) ? cargo : "corretor" })
+    .eq("id", String(f.get("id")));
   if (error) throw new Error(error.message);
   revalidatePath("/equipe");
 }

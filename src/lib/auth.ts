@@ -27,6 +27,9 @@ export const getSessao = cache(async () => {
       created_at: new Date().toISOString(),
     } satisfies Profile);
 
+  // Conta criada por "Solicitar acesso" ou desativada: fica fora do CRM.
+  if (!perfil || !perfil.ativo) redirect("/aguardando");
+
   return { supabase, user, profile, isAdmin: profile.cargo === "admin" || profile.cargo === "gerente" };
 });
 

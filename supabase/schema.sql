@@ -22,17 +22,21 @@ create table if not exists public.profiles (
 );
 
 -- Cria o perfil automaticamente quando um usuário é criado no Auth.
--- O primeiro usuário do sistema vira administrador.
+-- O primeiro usuário do sistema vira administrador ativo. Os demais entram
+-- como corretor INATIVO ("aguardando aprovação") até um administrador
+-- liberar na tela Equipe. Os metadados enviados no cadastro não definem
+-- cargo nem status, pois quem se cadastra pode escrever o que quiser neles.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare primeiro boolean := not exists (select 1 from public.profiles);
 begin
-  insert into public.profiles (id, nome, email, cargo)
+  insert into public.profiles (id, nome, email, cargo, ativo)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'nome', split_part(new.email, '@', 1)),
+    coalesce(nullif(trim(new.raw_user_meta_data->>'nome'), ''), split_part(new.email, '@', 1)),
     new.email,
-    case when (select count(*) from public.profiles) = 0 then 'admin'
-         else coalesce(new.raw_user_meta_data->>'cargo', 'corretor') end
+    case when primeiro then 'admin' else 'corretor' end,
+    primeiro
   )
   on conflict (id) do nothing;
   return new;

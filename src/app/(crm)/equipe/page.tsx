@@ -3,8 +3,8 @@ import { getEquipe, getSessao } from "@/lib/auth";
 import { secretKeyConfigurada } from "@/lib/supabase/server";
 import { BotaoEnviar, Janela } from "@/components/client";
 import { Cabecalho, Selo } from "@/components/ui";
-import { ROTULOS } from "@/lib/format";
-import { atualizarMembro } from "./actions";
+import { ROTULOS, data } from "@/lib/format";
+import { aprovarMembro, atualizarMembro } from "./actions";
 import { NovoUsuario } from "./formularios";
 import { UserPlus } from "lucide-react";
 
@@ -15,6 +15,7 @@ export default async function EquipePage() {
   if (!isAdmin) redirect("/");
   const equipe = await getEquipe();
   const temServiceRole = secretKeyConfigurada();
+  const pendentes = equipe.filter((p) => !p.ativo);
 
   return (
     <>
@@ -31,6 +32,37 @@ export default async function EquipePage() {
           )
         }
       />
+      {pendentes.length > 0 && (
+        <section className="card mb-6 border-cobre/40 bg-cobre-100/40 p-5">
+          <h2 className="font-medium text-verde-900">Aguardando aprovação ({pendentes.length})</h2>
+          <p className="mb-3 text-sm text-grafite/60">Pessoas que pediram acesso pela tela de login, ou usuários desativados. Só aprove quem é da equipe Essense.</p>
+          <ul className="divide-y divide-black/5">
+            {pendentes.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{p.nome}</p>
+                  <p className="text-xs text-grafite/55">
+                    {p.email} · pediu em {data(p.created_at)}
+                  </p>
+                </div>
+                <form action={aprovarMembro} className="flex items-center gap-2">
+                  <input type="hidden" name="id" value={p.id} />
+                  <select name="cargo" defaultValue="corretor" className="campo w-auto py-1.5">
+                    {Object.entries(ROTULOS.cargo).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                  <BotaoEnviar className="btn-primario btn-sm" pendente="…">
+                    Aprovar
+                  </BotaoEnviar>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="card overflow-x-auto">
         <table className="tabela">
           <thead>

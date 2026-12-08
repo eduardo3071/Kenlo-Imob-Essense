@@ -9,8 +9,9 @@ import type { Atividade, Contato } from "@/lib/types";
 export const metadata = { title: "Painel" };
 
 export default async function Painel() {
-  const { supabase, profile } = await getSessao();
+  const { supabase, profile, isAdmin } = await getSessao();
   const [equipe, opcoes] = await Promise.all([getEquipe(), getOpcoes()]);
+  const pendentes = isAdmin ? equipe.filter((e) => !e.ativo).length : 0;
   const agora = new Date();
   const inicioMes = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1, 3)).toISOString();
   const fimHoje = new Date(Date.now() + 2 * 86_400_000).toISOString();
@@ -47,6 +48,15 @@ export default async function Painel() {
         <p className="text-sm tracking-[0.2em] text-cobre uppercase">{saudacao}</p>
         <h1 className="text-3xl font-light text-verde-900">{profile.nome.split(" ")[0]}, aqui está o seu dia.</h1>
       </div>
+
+      {pendentes > 0 && (
+        <Link href="/equipe" className="card mb-6 flex items-center justify-between border-cobre/40 bg-cobre-100/50 p-4 text-sm hover:shadow-md">
+          <span>
+            <b>{pendentes}</b> pessoa(s) aguardando aprovação de acesso ao CRM.
+          </span>
+          <span className="link">Revisar em Equipe →</span>
+        </Link>
+      )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Indicador rotulo="Novos leads no mês" valor={leadsMes.count ?? 0} detalhe={`${quentes.count ?? 0} leads quentes`} href="/contatos?tipo=lead" />
