@@ -364,3 +364,16 @@ revoke execute on function public.is_admin() from public, anon;
 revoke execute on function public.is_member() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.is_member() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Permissões das tabelas
+-- Projetos novos do Supabase não liberam mais as tabelas do schema public
+-- para a API automaticamente. Usuários logados recebem acesso às tabelas
+-- (as regras RLS acima continuam decidindo o que cada um vê e altera);
+-- a Secret key (service_role) é usada pelo cron do Kenlo e pela API de leads.
+-- Visitantes sem login (anon) não recebem nada.
+-- ---------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
