@@ -119,7 +119,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                         a.titulo
                       )}
                     </p>
-                    {!corretor && a.corretor_id && <p className="text-[10px] text-grafite/50">{nomes[a.corretor_id]}</p>}
+                    {!corretor && a.corretor_id && <p className="text-[0.625rem] text-grafite/50">{nomes[a.corretor_id]}</p>}
                   </div>
                 ))}
               </div>

@@ -20,6 +20,24 @@
 
 html {
   color-scheme: light;
+  /* Escala geral do CRM: tudo é medido em rem, então este valor aumenta
+     letras, imagens, logos, campos e espaçamentos juntos (100% = 16px). */
+  font-size: 112.5%;
+}
+
+/* Ícones (lucide) têm tamanho em px: acompanham a escala acima. */
+svg.lucide {
+  zoom: 1.125;
+}
+
+/* Na impressão (contratos) volta ao tamanho padrão. */
+@media print {
+  html {
+    font-size: 100%;
+  }
+  svg.lucide {
+    zoom: 1;
+  }
 }
 
 body {

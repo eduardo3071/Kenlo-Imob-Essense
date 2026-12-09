@@ -62,7 +62,7 @@ export function Menu({ isAdmin }: { isAdmin: boolean }) {
         {lista(ITENS)}
         {isAdmin && (
           <>
-            <p className="mt-6 mb-1 px-3 text-[10px] tracking-[0.2em] text-white/35 uppercase">Administração</p>
+            <p className="mt-6 mb-1 px-3 text-[0.625rem] tracking-[0.2em] text-white/35 uppercase">Administração</p>
             {lista(ADMIN)}
           </>
         )}

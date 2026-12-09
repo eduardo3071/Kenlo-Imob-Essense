@@ -29,7 +29,7 @@ export default async function ContratoPage({ params }: PageProps<"/contratos/[id
   const corretor = equipe.find((e) => e.id === c.corretor_id);
   const parte = (rotulo: string, p: Contato | null) => (
     <div>
-      <p className="text-[11px] tracking-widest text-cobre-600 uppercase">{rotulo}</p>
+      <p className="text-[0.6875rem] tracking-widest text-cobre-600 uppercase">{rotulo}</p>
       <p className="font-medium">{p?.nome ?? "_______________________________"}</p>
       <p className="text-sm text-grafite/70">CPF/CNPJ: {p?.cpf_cnpj ?? "________________"}</p>
       <p className="text-sm text-grafite/70">{[p?.telefone, p?.email].filter(Boolean).join(" · ")}</p>
@@ -101,7 +101,7 @@ export default async function ContratoPage({ params }: PageProps<"/contratos/[id
           {parte(c.tipo === "venda" ? "Comprador(a)" : "Locatário(a)", cliente)}
         </section>
         <section className="mb-6 rounded-xl bg-fundo p-5">
-          <p className="text-[11px] tracking-widest text-cobre-600 uppercase">Imóvel objeto</p>
+          <p className="text-[0.6875rem] tracking-widest text-cobre-600 uppercase">Imóvel objeto</p>
           {imovel ? (
             <>
               <p className="font-medium">
@@ -157,7 +157,7 @@ export default async function ContratoPage({ params }: PageProps<"/contratos/[id
         </section>
         {c.observacoes && (
           <section className="mb-6">
-            <p className="mb-1 text-[11px] tracking-widest text-cobre-600 uppercase">Cláusulas e observações</p>
+            <p className="mb-1 text-[0.6875rem] tracking-widest text-cobre-600 uppercase">Cláusulas e observações</p>
             <p className="text-sm whitespace-pre-line">{c.observacoes}</p>
           </section>
         )}

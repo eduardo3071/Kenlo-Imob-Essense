@@ -25,7 +25,7 @@ export function CardImovel({ imovel: i, compacto = false }: { imovel: Imovel; co
           <Selo cor={corStatusImovel[i.status]}>{ROTULOS.statusImovel[i.status]}</Selo>
           {i.destaque && <Selo cor="cobre">Destaque</Selo>}
         </div>
-        {i.codigo && <span className="absolute right-3 bottom-3 rounded-md bg-black/55 px-2 py-0.5 text-[11px] text-white">{i.codigo}</span>}
+        {i.codigo && <span className="absolute right-3 bottom-3 rounded-md bg-black/55 px-2 py-0.5 text-[0.6875rem] text-white">{i.codigo}</span>}
       </div>
       <div className="p-4">
         <p className="text-xs tracking-wide text-cobre-600 uppercase">

@@ -80,7 +80,7 @@ export function Quadro({ etapas, negocios }: { etapas: Etapa[]; negocios: Cartao
                       {n.parado_dias}d
                     </span>
                   </div>
-                  {n.corretor && <p className="mt-1 border-t border-black/5 pt-1 text-[11px] text-grafite/50">{n.corretor}</p>}
+                  {n.corretor && <p className="mt-1 border-t border-black/5 pt-1 text-[0.6875rem] text-grafite/50">{n.corretor}</p>}
                 </article>
               ))}
               {itens.length === 0 && <p className="py-6 text-center text-xs text-grafite/35">Arraste negócios para cá</p>}

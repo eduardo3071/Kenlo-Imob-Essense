@@ -40,7 +40,7 @@ export function Historico({
         <ol className="relative space-y-4 border-l border-nevoa pl-5">
           {itens.map((i) => (
             <li key={i.id} className="relative">
-              <span className={`absolute top-1.5 -left-[25px] size-2.5 rounded-full ${i.tipo === "sistema" || i.tipo === "etapa" ? "bg-nevoa" : "bg-cobre"}`} />
+              <span className={`absolute top-1.5 -left-[calc(1.5625rem+0.5px)] size-2.5 rounded-full ${i.tipo === "sistema" || i.tipo === "etapa" ? "bg-nevoa" : "bg-cobre"}`} />
               <p className="text-sm whitespace-pre-line">{i.texto}</p>
               <p className="mt-0.5 text-xs text-grafite/50">
                 {dataHora(i.created_at)}
