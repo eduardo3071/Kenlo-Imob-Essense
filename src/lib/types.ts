@@ -71,6 +71,8 @@ export type Imovel = {
   destaque: boolean;
   corretor_id: string | null;
   proprietario_id: string | null;
+  observacoes_internas?: string | null;
+  kenlo_id?: string | null;
   created_at: string;
   updated_at: string;
 };

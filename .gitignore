@@ -47,3 +47,10 @@ next-env.d.ts
 
 # Supabase CLI
 supabase/.temp/
+
+# backup do Kenlo: tem dados pessoais de clientes (LGPD) — nunca versionar
+Backup-Essense*
+*.zip
+*.xlsx
+*.xls
+*.csv

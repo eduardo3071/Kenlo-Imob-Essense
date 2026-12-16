@@ -226,6 +226,11 @@ export async function sincronizarKenlo(supabase: SupabaseClient, xml: string, op
   return importarImoveis(supabase, formato, imoveis, opcoes);
 }
 
+/** "SO0541-HAC0" -> "SO0541". Outros formatos ficam como estão. */
+export function normalizarCodigo(codigo: string) {
+  return codigo.trim().replace(/^([A-Z]{2,3}\d{3,6})-[A-Z0-9]{2,6}$/i, "$1").toUpperCase();
+}
+
 /** Registro de imóvel vindo do Kenlo (XML completo ou planilha parcial). */
 export type RegistroKenlo = Partial<Novo> & { codigo: string; titulo: string };
 
@@ -240,6 +245,8 @@ export async function importarImoveis(
   imoveis: RegistroKenlo[],
   opcoes: { inativarAusentes?: boolean; preservarNosExistentes?: (keyof Novo)[] } = {},
 ) {
+  // O site/feed do Kenlo pode trazer o código com sufixo ("SO0541-HAC0"); no cadastro (e no backup) ele é "SO0541".
+  imoveis = imoveis.map((i) => ({ ...i, codigo: normalizarCodigo(i.codigo) }));
   const codigos = imoveis.map((i) => i.codigo);
   const existentes = new Set<string>();
   for (let n = 0; n < codigos.length; n += 500) {

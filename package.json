@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "importar:kenlo": "node --env-file=.env.local --max-old-space-size=4096 scripts/importar-backup-kenlo.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -25,6 +26,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "exceljs": "^4.4.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

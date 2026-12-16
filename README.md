@@ -61,6 +61,39 @@ No Kenlo Imob, pegue a URL do XML de integração com portais (formato VRSync / 
 - Nos imóveis existentes, preço, descrição e fotos são atualizados, mas o status do CRM (reservado, vendido…) é mantido.
 - Imóveis que saíram do feed viram *Inativo*.
 
+### 5. Importar o backup completo do Kenlo (clientes, imóveis e histórico)
+
+O backup que o Kenlo entrega (pasta `Backup-Essense` com as planilhas `.xlsx`) pode ser importado de uma vez para o CRM:
+
+| Do Kenlo | Vai para |
+| --- | --- |
+| Clientes + Perfis de busca | **Contatos** (proprietário, cliente ou lead; telefone, WhatsApp, e-mail, origem, interesse, faixa de valor, bairros) |
+| Imóveis + Fotos + Captador | **Imóveis** de todos os status (ativos, vendidos, locados e retirados como *Inativo*), com endereço, proprietário e **anotações internas** |
+| Propostas e Fechamentos | **Negócios** (ganhos/perdidos), **Propostas** e **Contratos** com comissão |
+| Visitas | **Agenda** (visitas com parecer do cliente) |
+| Atendimentos | **Linha do tempo** de cada contato |
+| Usuários | Corretor responsável de cada registro |
+
+Como fazer (no seu computador, com o `.env.local` preenchido):
+
+1. Rode o [`supabase/schema.sql`](supabase/schema.sql) atualizado no **SQL Editor** do Supabase (pode rodar de novo, não apaga nada).
+2. Confira sem gravar nada:
+
+```powershell
+npm run importar:kenlo -- "C:\caminho\Backup-Essense" --simular
+```
+
+3. Importe de verdade:
+
+```powershell
+npm run importar:kenlo -- "C:\caminho\Backup-Essense"
+```
+
+- Pode rodar de novo quando quiser: nada é duplicado (cada registro guarda o id do Kenlo). Registros já importados não são alterados, a não ser com `--atualizar`.
+- Imóveis que o feed XML já tinha trazido (mesmo código) são completados, não duplicados. Só os anúncios ativos e publicados no site ficam marcados como *Kenlo* e seguem sincronizados pelo feed.
+- Cada corretor do Kenlo é ligado ao usuário do CRM com o **mesmo e-mail ou o mesmo nome**. Quem ainda não tem acesso ao CRM é ligado sozinho no momento em que o usuário dele for criado.
+- **LGPD:** o backup tem CPF, telefones e endereços de clientes. Não coloque a pasta dentro do projeto, não envie para o GitHub (o `.gitignore` já bloqueia `.xlsx`/`.zip`) e apague as cópias depois de importar.
+
 ## Estrutura
 
 ```
@@ -68,5 +101,6 @@ src/app/(crm)/      telas do CRM (painel, contatos, funil, imoveis, agenda, prop
 src/app/api/        API de leads e cron de sincronização do Kenlo
 src/lib/kenlo.ts    leitor do feed XML do Kenlo (VRSync e Carga)
 supabase/schema.sql tabelas, regras de segurança (RLS) e bucket de fotos
+scripts/importar-backup-kenlo.mjs  importação do backup completo do Kenlo (planilhas .xlsx)
 public/brand/       logos Essense      src/fonts/  fonte PGF Now
 ```

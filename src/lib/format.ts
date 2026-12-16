@@ -83,5 +83,5 @@ export const ROTULOS = {
   cargo: { admin: "Administrador", gerente: "Gerente", corretor: "Corretor" },
 } as const;
 
-export const ORIGENS = ["Site", "WhatsApp", "Instagram", "Facebook", "Google", "ZAP Imóveis", "Viva Real", "OLX", "Imovelweb", "Indicação", "Placa", "Telefone", "Plantão", "Kenlo", "Manual"];
+export const ORIGENS = ["Site", "WhatsApp", "Instagram", "Facebook", "Google", "ZAP Imóveis", "Viva Real", "OLX", "Imovelweb", "Chaves na Mão", "Indicação", "Placa", "Telefone", "Plantão", "Kenlo", "Manual"];
 export const TIPOS_IMOVEL = ["Apartamento", "Casa", "Casa em condomínio", "Cobertura", "Sobrado", "Terreno", "Lote", "Sala comercial", "Loja", "Galpão", "Chácara", "Sítio", "Fazenda", "Flat", "Kitnet", "Studio", "Prédio", "Ponto comercial"];

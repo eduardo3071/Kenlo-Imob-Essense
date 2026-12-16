@@ -45,7 +45,7 @@ export function Historico({
               <p className="mt-0.5 text-xs text-grafite/50">
                 {dataHora(i.created_at)}
                 {i.autor_id && nomes[i.autor_id] ? ` · ${nomes[i.autor_id]}` : ""}
-                {i.tipo !== "nota" && i.tipo !== "sistema" ? ` · ${ROTULOS.tipoAtividade[i.tipo as keyof typeof ROTULOS.tipoAtividade] ?? i.tipo}` : ""}
+                {i.tipo !== "nota" && i.tipo !== "sistema" ? ` · ${ROTULOS.tipoAtividade[i.tipo as keyof typeof ROTULOS.tipoAtividade] ?? (i.tipo === "kenlo" ? "Atendimento no Kenlo" : i.tipo)}` : ""}
               </p>
             </li>
           ))}

@@ -33,6 +33,10 @@ export default async function ImovelPage({ params }: PageProps<"/imoveis/[id]">)
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const negocios = (negociosR.data ?? []) as Negocio[];
   const proprietario = proprietarioR.data as Contato | null;
+  // A lista de proprietários vem limitada pelo Supabase (1000 linhas): garante que o atual esteja nela,
+  // senão salvar o formulário apagaria o proprietário.
+  const proprietarios = (props.data ?? []).map((c) => ({ id: c.id as string, rotulo: c.nome as string }));
+  if (proprietario && !proprietarios.some((p) => p.id === proprietario.id)) proprietarios.unshift({ id: proprietario.id, rotulo: proprietario.nome });
   const endereco = [i.endereco && `${i.endereco}${i.numero ? `, ${i.numero}` : ""}`, i.complemento, i.bairro, i.cidade && `${i.cidade}${i.uf ? `/${i.uf}` : ""}`]
     .filter(Boolean)
     .join(" · ");
@@ -73,7 +77,7 @@ export default async function ImovelPage({ params }: PageProps<"/imoveis/[id]">)
               <Share2 size={16} /> Enviar por WhatsApp
             </a>
             <Janela titulo="Editar imóvel" largura="max-w-4xl" classeBotao="btn-secundario" botao={<><Pencil size={16} /> Editar</>}>
-              <ImovelForm imovel={i} equipe={equipe} proprietarios={(props.data ?? []).map((c) => ({ id: c.id, rotulo: c.nome }))} />
+              <ImovelForm imovel={i} equipe={equipe} proprietarios={proprietarios} />
             </Janela>
           </>
         }
@@ -95,6 +99,13 @@ export default async function ImovelPage({ params }: PageProps<"/imoveis/[id]">)
               </div>
             )}
           </Secao>
+
+          {i.observacoes_internas && (
+            <Secao titulo="Anotações internas">
+              <p className="text-sm leading-relaxed whitespace-pre-line">{i.observacoes_internas}</p>
+              <p className="mt-3 text-xs text-grafite/50">Só a equipe vê. Não aparece no site nem nos portais.</p>
+            </Secao>
+          )}
 
           <Secao
             titulo="Negócios com este imóvel"

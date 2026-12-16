@@ -377,3 +377,98 @@ grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- Importação do backup do Kenlo Imob (npm run importar:kenlo)
+-- Cada registro importado guarda o id que tinha no Kenlo (kenlo_id), assim
+-- a importação pode ser repetida sem duplicar nada. O corretor do Kenlo fica
+-- em kenlo_corretor_id e é ligado ao usuário do CRM pelo e-mail ou pelo nome
+-- (função vincular_corretores_kenlo, roda sozinha quando um usuário é criado).
+-- ---------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  foreach t in array array['contatos','imoveis','negocios','atividades','interacoes','propostas','contratos'] loop
+    execute format('alter table public.%I add column if not exists kenlo_id text', t);
+    execute format('alter table public.%I add column if not exists kenlo_corretor_id text', t);
+    execute format('create unique index if not exists %I on public.%I(kenlo_id)', t || '_kenlo_id_key', t);
+    execute format('create index if not exists %I on public.%I(kenlo_corretor_id) where kenlo_corretor_id is not null', t || '_kenlo_corretor_idx', t);
+  end loop;
+end $$;
+
+-- Anotações internas do imóvel (proprietário, chaves, permuta…): nunca vão para o site.
+alter table public.imoveis add column if not exists observacoes_internas text;
+
+-- O site do Kenlo mostra o código com um sufixo ("SO0541-HAC0"); no cadastro ele é "SO0541".
+update public.imoveis i
+   set codigo = regexp_replace(i.codigo, '^([A-Z]{2,3}[0-9]{3,6})-[A-Z0-9]{2,6}$', '\1')
+ where i.codigo ~ '^[A-Z]{2,3}[0-9]{3,6}-[A-Z0-9]{2,6}$'
+   and not exists (select 1 from public.imoveis o
+                    where o.codigo = regexp_replace(i.codigo, '^([A-Z]{2,3}[0-9]{3,6})-[A-Z0-9]{2,6}$', '\1'));
+
+-- Corretores do Kenlo (sem CPF/RG: só o que o CRM precisa para ligar os registros).
+create table if not exists public.kenlo_usuarios (
+  id text primary key,
+  nome text not null,
+  email text,
+  creci text,
+  cargo text,
+  ativo boolean not null default true,
+  profile_id uuid references public.profiles(id) on delete set null
+);
+alter table public.kenlo_usuarios enable row level security;
+drop policy if exists "kenlo_usuarios_ler" on public.kenlo_usuarios;
+create policy "kenlo_usuarios_ler" on public.kenlo_usuarios for select to authenticated using (public.is_member());
+drop policy if exists "kenlo_usuarios_admin" on public.kenlo_usuarios;
+create policy "kenlo_usuarios_admin" on public.kenlo_usuarios for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.kenlo_usuarios to authenticated;
+grant all on public.kenlo_usuarios to service_role;
+
+create or replace function public.vincular_corretores_kenlo()
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  n integer := 0;
+  t text;
+  sem_acento constant text := 'áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ';
+  com_acento constant text := 'aaaaaeeeeiiiiooooouuuucAAAAAEEEEIIIIOOOOOUUUUC';
+begin
+  -- 1) liga cada corretor do Kenlo a um usuário do CRM (e-mail igual ou nome igual, sem acentos)
+  update public.kenlo_usuarios k
+     set profile_id = p.id
+    from public.profiles p
+   where k.profile_id is null
+     and ((k.email is not null and lower(trim(k.email)) = lower(trim(p.email)))
+          or lower(translate(trim(k.nome), sem_acento, com_acento)) = lower(translate(trim(p.nome), sem_acento, com_acento)));
+
+  -- 2) preenche o corretor dos registros importados que ainda estão sem dono
+  foreach t in array array['contatos','imoveis','negocios','atividades','contratos'] loop
+    execute format(
+      'update public.%I r set corretor_id = k.profile_id from public.kenlo_usuarios k
+        where r.corretor_id is null and r.kenlo_corretor_id = k.id and k.profile_id is not null', t);
+  end loop;
+  update public.interacoes r set autor_id = k.profile_id from public.kenlo_usuarios k
+   where r.autor_id is null and r.kenlo_corretor_id = k.id and k.profile_id is not null;
+  update public.propostas r set created_by = k.profile_id from public.kenlo_usuarios k
+   where r.created_by is null and r.kenlo_corretor_id = k.id and k.profile_id is not null;
+
+  select count(*) into n from public.kenlo_usuarios where profile_id is not null;
+  return n;
+end $$;
+revoke execute on function public.vincular_corretores_kenlo() from public, anon, authenticated;
+grant execute on function public.vincular_corretores_kenlo() to service_role;
+
+-- Quando um corretor ganha acesso ao CRM, os clientes e imóveis dele no Kenlo passam a ser dele.
+create or replace function public.vincular_kenlo_novo_usuario()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    perform public.vincular_corretores_kenlo();
+  exception when others then
+    null; -- nunca impede o cadastro do usuário
+  end;
+  return new;
+end $$;
+revoke execute on function public.vincular_kenlo_novo_usuario() from public, anon, authenticated;
+drop trigger if exists profiles_vincular_kenlo on public.profiles;
+create trigger profiles_vincular_kenlo after insert or update of nome, email on public.profiles
+  for each row execute function public.vincular_kenlo_novo_usuario();
