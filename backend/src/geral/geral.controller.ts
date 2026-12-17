@@ -1,0 +1,73 @@
+import { BadRequestException, Body, Controller, Get, Patch, Query } from "@nestjs/common";
+import { AceitaInativo, type Sessao, SessaoAtual } from "../comum/sessao";
+import { SupabaseService } from "../comum/supabase.service";
+import type { Etapa, Profile } from "../comum/tipos";
+import { type Corpo, limparBusca, parseNumero, texto } from "../comum/util";
+
+@Controller()
+export class GeralController {
+  constructor(private readonly supabase: SupabaseService) {}
+
+  /** Usuário logado e perfil (também para contas ainda não aprovadas). */
+  @Get("me")
+  @AceitaInativo()
+  me(@SessaoAtual() s: Sessao) {
+    return { user: s.user, profile: s.profile, isAdmin: s.isAdmin, secretConfigurada: this.supabase.secretConfigurada() };
+  }
+
+  /** Meu perfil (e troca de senha). */
+  @Patch("me")
+  async atualizarMe(@SessaoAtual() { db, user, token }: Sessao, @Body() f: Corpo) {
+    const { error } = await db
+      .from("profiles")
+      .update({ nome: texto(f.nome) ?? "", telefone: texto(f.telefone), creci: texto(f.creci), meta_mensal: parseNumero(f.meta_mensal) ?? 0 })
+      .eq("id", user.id);
+    if (error) throw new BadRequestException(error.message);
+    const senha = String(f.senha ?? "");
+    if (senha) {
+      if (senha.length < 8) throw new BadRequestException("A nova senha precisa ter ao menos 8 caracteres.");
+      await this.supabase.trocarSenha(token, senha).catch((e: Error) => {
+        throw new BadRequestException(e.message);
+      });
+    }
+    return { ok: senha ? "Perfil e senha atualizados." : "Perfil atualizado." };
+  }
+
+  /** Equipe (perfis) para selects e nomes. */
+  @Get("equipe")
+  async equipe(@SessaoAtual() { db }: Sessao) {
+    const { data } = await db.from("profiles").select("*").order("nome");
+    return (data ?? []) as Profile[];
+  }
+
+  /** Listas usadas nos selects dos formulários. */
+  @Get("opcoes")
+  async opcoes(@SessaoAtual() { db }: Sessao) {
+    const [contatos, imoveis, etapas] = await Promise.all([
+      db.from("contatos").select("id,nome,telefone").order("nome").limit(1000),
+      db.from("imoveis").select("id,codigo,titulo,bairro").neq("status", "inativo").order("titulo").limit(1000),
+      db.from("etapas_funil").select("*").order("ordem"),
+    ]);
+    return {
+      contatos: (contatos.data ?? []).map((c) => ({ id: c.id as string, rotulo: `${c.nome}${c.telefone ? ` · ${c.telefone}` : ""}` })),
+      imoveis: (imoveis.data ?? []).map((i) => ({
+        id: i.id as string,
+        rotulo: `${i.codigo ? `${i.codigo} · ` : ""}${i.titulo}${i.bairro ? ` (${i.bairro})` : ""}`,
+      })),
+      etapas: (etapas.data ?? []) as Etapa[],
+    };
+  }
+
+  /** Busca global (contatos, imóveis e negócios). */
+  @Get("busca")
+  async busca(@SessaoAtual() { db }: Sessao, @Query("q") q?: string) {
+    const termo = limparBusca(q);
+    if (!termo) return { termo, contatos: [], imoveis: [], negocios: [] };
+    const [contatos, imoveis, negocios] = await Promise.all([
+      db.from("contatos").select("*").or(`nome.ilike.%${termo}%,email.ilike.%${termo}%,telefone.ilike.%${termo}%,cpf_cnpj.ilike.%${termo}%`).limit(20),
+      db.from("imoveis").select("*").or(`codigo.ilike.%${termo}%,titulo.ilike.%${termo}%,bairro.ilike.%${termo}%,endereco.ilike.%${termo}%`).limit(12),
+      db.from("negocios").select("id,titulo,status").ilike("titulo", `%${termo}%`).limit(20),
+    ]);
+    return { termo, contatos: contatos.data ?? [], imoveis: imoveis.data ?? [], negocios: negocios.data ?? [] };
+  }
+}

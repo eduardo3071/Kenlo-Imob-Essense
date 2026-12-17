@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // API NestJS: tem build e lint próprios.
+    "backend/**",
   ]),
 ]);
 
