@@ -26,10 +26,18 @@ export class AuthGuard implements CanActivate {
 
     const db = this.supabase.porUsuario(token);
     // Confere a assinatura do token (com as chaves públicas do Supabase, sem ida ao servidor quando possível).
-    const { data, error } = await db.auth.getClaims(token);
-    const claims = data?.claims;
-    if (error || !claims?.sub) throw new UnauthorizedException("Sessão expirada. Entre de novo.");
-    const user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
+    let user: { id: string; email: string | null } | null = null;
+    try {
+      const { data, error } = await db.auth.getClaims(token);
+      const claims = data?.claims;
+      if (!error && claims?.sub) user = { id: claims.sub, email: (claims.email as string | undefined) ?? null };
+    } catch (e) {
+      // Se a verificação local falhar (ex.: criptografia indisponível), confere o token no próprio Supabase.
+      console.warn("getClaims falhou, usando getUser:", e instanceof Error ? e.message : e);
+      const { data } = await db.auth.getUser(token);
+      if (data.user) user = { id: data.user.id, email: data.user.email ?? null };
+    }
+    if (!user) throw new UnauthorizedException("Sessão expirada. Entre de novo.");
 
     const { data: perfil } = await db.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>();
     const profile: Profile = perfil ?? {

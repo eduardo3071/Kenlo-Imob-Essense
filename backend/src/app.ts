@@ -3,6 +3,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
+import { ErrosFilter } from "./comum/erros.filter";
 
 const UI = "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.34.1";
 
@@ -14,6 +15,7 @@ export async function criarApp() {
   // Leads chegam do site público e do n8n; o resto exige o token do usuário, então CORS aberto não expõe dados.
   app.enableCors({ origin: true, methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"] });
   app.disable("x-powered-by");
+  app.useGlobalFilters(new ErrosFilter());
 
   // Documentação OpenAPI / Swagger UI na raiz (os arquivos da interface vêm do CDN, o que funciona na Vercel).
   const config = new DocumentBuilder()
