@@ -472,3 +472,41 @@ revoke execute on function public.vincular_kenlo_novo_usuario() from public, ano
 drop trigger if exists profiles_vincular_kenlo on public.profiles;
 create trigger profiles_vincular_kenlo after insert or update of nome, email on public.profiles
   for each row execute function public.vincular_kenlo_novo_usuario();
+
+-- ---------------------------------------------------------------------
+-- Integrações: site, WhatsApp (n8n) e Portal da Equipe -> POST /api/leads
+-- ---------------------------------------------------------------------
+-- Chave do telefone: DDD + 8 últimos dígitos (ignora +55, máscara e o 9º dígito).
+create or replace function public.chave_telefone(t text) returns text
+language sql immutable parallel safe set search_path = '' as $$
+  select case when length(d) >= 10 then left(d, 2) || right(d, 8) end
+  from (select case when length(x) >= 12 and left(x, 2) = '55' then substr(x, 3) else ltrim(x, '0') end as d
+        from (select regexp_replace(coalesce(t, ''), '\D', '', 'g') as x) a) b
+$$;
+create index if not exists contatos_chave_tel_idx on public.contatos (public.chave_telefone(telefone));
+create index if not exists contatos_chave_whats_idx on public.contatos (public.chave_telefone(whatsapp));
+create index if not exists contatos_email_idx on public.contatos (lower(email));
+
+create or replace function public.contato_por_telefone(t text) returns uuid
+language sql stable set search_path = '' as $$
+  select id from public.contatos
+  where public.chave_telefone(t) is not null
+    and (public.chave_telefone(telefone) = public.chave_telefone(t) or public.chave_telefone(whatsapp) = public.chave_telefone(t))
+  order by created_at limit 1
+$$;
+revoke execute on function public.contato_por_telefone(text) from public, anon, authenticated;
+
+create table if not exists public.integracoes_recebidas (
+  origem text not null,
+  id_externo text not null,
+  contato_id uuid references public.contatos(id) on delete set null,
+  negocio_id uuid references public.negocios(id) on delete set null,
+  atividade_id uuid references public.atividades(id) on delete set null,
+  status text,
+  recebido_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  primary key (origem, id_externo)
+);
+alter table public.integracoes_recebidas enable row level security;
+drop policy if exists "integracoes_ler" on public.integracoes_recebidas;
+create policy "integracoes_ler" on public.integracoes_recebidas for select to authenticated using (public.is_member());

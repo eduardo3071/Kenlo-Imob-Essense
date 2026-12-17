@@ -19,7 +19,7 @@ Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
 | **Equipe** (admin) | Criar usuários, cargos (admin, gerente, corretor), CRECI, metas, ativar/desativar |
 | **Configurações** (admin) | Integração Kenlo (URL do feed, sincronizar agora, importar arquivo XML, histórico), etapas do funil personalizáveis, API de captação de leads |
 | **Busca global** | Leads, negócios e imóveis por nome, telefone, código, bairro… |
-| **API de leads** | `POST /api/leads` recebe leads do site, landing pages, portais e automações e cria o negócio no funil |
+| **API de leads** | `POST /api/leads` recebe leads do site, pedidos do WhatsApp e o status do Portal da Equipe (ver [Sincronização](#sincronização-com-o-site-o-whatsapp-e-o-portal)) |
 
 ## Como colocar no ar
 
@@ -93,6 +93,21 @@ npm run importar:kenlo -- "C:\caminho\Backup-Essense"
 - Imóveis que o feed XML já tinha trazido (mesmo código) são completados, não duplicados. Só os anúncios ativos e publicados no site ficam marcados como *Kenlo* e seguem sincronizados pelo feed.
 - Cada corretor do Kenlo é ligado ao usuário do CRM com o **mesmo e-mail ou o mesmo nome**. Quem ainda não tem acesso ao CRM é ligado sozinho no momento em que o usuário dele for criado.
 - **LGPD:** o backup tem CPF, telefones e endereços de clientes. Não coloque a pasta dentro do projeto, não envie para o GitHub (o `.gitignore` já bloqueia `.xlsx`/`.zip`) e apague as cópias depois de importar.
+
+## Sincronização com o site, o WhatsApp e o Portal
+
+Tudo entra pelo `POST /api/leads` (token `LEADS_API_TOKEN` no cabeçalho `Authorization: Bearer …`). A lógica está em [`src/lib/integracoes.ts`](src/lib/integracoes.ts).
+
+| De onde | Como chega | O que vira no CRM |
+| --- | --- | --- |
+| **Site** (formulários) | Na hora, pelo próprio site (`CRM_LEADS_URL` + `LEADS_API_TOKEN` na Vercel do site) | Contato (lead quente), histórico e negócio no funil; se citou um imóvel, liga o imóvel e o corretor dele |
+| **WhatsApp: pedidos** do assistente | n8n, workflow *Sincronizar WhatsApp e Portal com o CRM*, a cada 15 min | Contato, histórico (tipo WhatsApp) e **tarefa na agenda**; *Quer alugar*, *Vendas* e *Financiamento* abrem também um **negócio** no funil. Boleto, manutenção e rescisão marcam o contato como cliente |
+| **WhatsApp: conversas** | mesmo workflow | Contato novo (sem negócio nem tarefa), para ninguém ficar de fora |
+| **Portal da Equipe** (status/responsável dos pedidos) | mesmo workflow | Anotação no histórico; ao marcar *Concluído* a tarefa do CRM é concluída |
+
+- **Sem duplicar:** cada item vem com `fonte` + `id_externo` (tabela `integracoes_recebidas`). O contato é reaproveitado se o telefone bater — ignorando máscara, `+55` e o 9º dígito (função `chave_telefone`) — ou o e-mail.
+- Aceita um item ou um lote `{ "itens": [...] }` (até 200). Campos: `nome`, `telefone`, `email`, `cpf`, `mensagem`, `codigo_imovel`, `interesse`, `origem`, `fonte`, `id_externo`, `assunto`, `status`, `responsavel`, `observacao`, `criar_negocio`, `criar_tarefa`.
+- O SQL dessa parte está no fim de [`supabase/schema.sql`](supabase/schema.sql) (já aplicado no banco do CRM em 17/12/2026).
 
 ## Estrutura
 
