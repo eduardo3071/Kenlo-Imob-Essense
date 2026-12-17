@@ -5,7 +5,7 @@ import { receber, type Entrada } from "@/lib/integracoes";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -16,6 +16,19 @@ function autorizado(req: NextRequest) {
   const a = Buffer.from(recebido);
   const b = Buffer.from(esperado);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Abrir o endereço no navegador (GET) só mostra que a API está no ar; os dados chegam por POST. */
+export function GET() {
+  return NextResponse.json(
+    {
+      ok: true,
+      api: "Entrada de leads do CRM Essense",
+      como_usar: "Envie os dados com POST e o cabeçalho Authorization: Bearer <LEADS_API_TOKEN>. Abrir no navegador não envia nada.",
+      token_configurado: Boolean(process.env.LEADS_API_TOKEN),
+    },
+    { headers: CORS },
+  );
 }
 
 export function OPTIONS() {
