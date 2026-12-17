@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, MessageCircle } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Selo, Vazio, corTemperatura } from "@/components/ui";
 import { ORIGENS, ROTULOS, data, limparBusca, linkWhatsapp, moedaCompacta } from "@/lib/format";
@@ -12,20 +13,16 @@ export const metadata = { title: "Leads e clientes" };
 export default async function ContatosPage({ searchParams }: PageProps<"/contatos">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const { supabase } = await getSessao();
-  const equipe = await getEquipe();
-
-  let q = supabase.from("contatos").select("*", { count: "exact" }).order("created_at", { ascending: false }).limit(300);
-  const busca = limparBusca(p("q"));
-  if (busca) q = q.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%,telefone.ilike.%${busca}%,whatsapp.ilike.%${busca}%`);
-  if (p("tipo")) q = q.eq("tipo", p("tipo"));
-  if (p("temperatura")) q = q.eq("temperatura", p("temperatura"));
-  if (p("origem")) q = q.eq("origem", p("origem"));
-  if (p("corretor")) q = q.eq("corretor_id", p("corretor"));
-  const { data: contatos, count } = await q;
-  const lista = (contatos ?? []) as Contato[];
+  const [equipe, r] = await Promise.all([
+    getEquipe(),
+    api<{ contatos: Contato[]; total: number; imoveisDisponiveis: { id: string; codigo: string | null; titulo: string }[] }>("/contatos", {
+      busca: { q: limparBusca(p("q")), tipo: p("tipo"), temperatura: p("temperatura"), origem: p("origem"), corretor: p("corretor") },
+    }),
+  ]);
+  const lista = r.contatos;
+  const count = r.total;
+  const imoveis = r.imoveisDisponiveis;
   const nomeCorretor = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
-  const { data: imoveis } = await supabase.from("imoveis").select("id,codigo,titulo").eq("status", "disponivel").order("titulo").limit(500);
 
   return (
     <>

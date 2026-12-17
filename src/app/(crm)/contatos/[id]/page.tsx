@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Mail, MessageCircle, Phone, Pencil, Plus } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { apiFicha } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { BotaoConfirmar, Janela } from "@/components/client";
 import { Cabecalho, Dado, Secao, Selo, corStatusNegocio, corTemperatura } from "@/components/ui";
@@ -16,36 +17,21 @@ import { CardImovel } from "../../imoveis/card-imovel";
 
 export default async function ContatoPage({ params }: PageProps<"/contatos/[id]">) {
   const { id } = await params;
-  const { supabase } = await getSessao();
-  const { data: c } = await supabase.from("contatos").select("*").eq("id", id).maybeSingle<Contato>();
-  if (!c) notFound();
-
-  const [equipe, opcoes, negociosR, atividadesR, interacoesR, propriosR] = await Promise.all([
+  const [ficha, equipe, opcoes] = await Promise.all([
+    apiFicha<{ contato: Contato; negocios: Negocio[]; atividades: Atividade[]; interacoes: Interacao[]; imoveisProprios: Imovel[]; compativeis: Imovel[] }>(
+      `/contatos/${id}`,
+    ),
     getEquipe(),
     getOpcoes(),
-    supabase.from("negocios").select("*").eq("contato_id", id).order("created_at", { ascending: false }),
-    supabase.from("atividades").select("*").eq("contato_id", id).order("data_hora", { ascending: false }),
-    supabase.from("interacoes").select("*").eq("contato_id", id).order("created_at", { ascending: false }).limit(100),
-    supabase.from("imoveis").select("*").eq("proprietario_id", id),
   ]);
-  const negocios = (negociosR.data ?? []) as Negocio[];
+  if (!ficha) notFound();
+  const c = ficha.contato;
+  const { negocios, compativeis } = ficha;
+  const atividadesR = { data: ficha.atividades };
+  const interacoesR = { data: ficha.interacoes };
+  const propriosR = { data: ficha.imoveisProprios };
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const etapaNome = Object.fromEntries(opcoes.etapas.map((e) => [e.id, e.nome]));
-
-  // Imóveis compatíveis com o perfil do lead
-  let compat = supabase.from("imoveis").select("*").eq("status", "disponivel").limit(6);
-  const campoValor = c.interesse === "locacao" ? "valor_locacao" : "valor_venda";
-  if (c.interesse === "locacao") compat = compat.in("finalidade", ["locacao", "venda_locacao"]);
-  else if (c.interesse === "compra") compat = compat.in("finalidade", ["venda", "venda_locacao"]);
-  if (c.orcamento_max) compat = compat.lte(campoValor, c.orcamento_max * 1.1);
-  if (c.orcamento_min) compat = compat.gte(campoValor, c.orcamento_min * 0.9);
-  if (c.quartos_min) compat = compat.gte("quartos", c.quartos_min);
-  if (c.tipo_imovel_interesse) compat = compat.ilike("tipo", `%${c.tipo_imovel_interesse}%`);
-  if (c.cidade) compat = compat.ilike("cidade", `%${c.cidade}%`);
-  const bairros = (c.bairros_interesse ?? "").split(",").map((b) => b.trim()).filter(Boolean);
-  if (bairros.length) compat = compat.in("bairro", bairros);
-  const { data: compatData } = c.interesse === "venda_imovel" ? { data: [] } : await compat;
-  const compativeis = (compatData ?? []) as Imovel[];
 
   const wa = linkWhatsapp(c.whatsapp ?? c.telefone, `Olá ${c.nome.split(" ")[0]}, tudo bem? Aqui é da Essense Imóveis.`);
 

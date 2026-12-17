@@ -1,25 +1,25 @@
 import { redirect } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { getSessao } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { BotaoEnviar } from "@/components/client";
 import { Cabecalho, Secao } from "@/components/ui";
 import { dataHora } from "@/lib/format";
 import type { Etapa } from "@/lib/types";
+
+type Importacao = { id: string; created_at: string; total: number | null; criados: number | null; atualizados: number | null; erros: number | null; mensagem: string | null };
 import { excluirEtapa, salvarEtapa, salvarFeed } from "./actions";
 import { Sincronizar } from "./sincronizar";
 
 export const metadata = { title: "Configurações" };
 
 export default async function Configuracoes() {
-  const { supabase, isAdmin } = await getSessao();
+  const { isAdmin } = await getSessao();
   if (!isAdmin) redirect("/");
-  const [cfg, etapasR, logs] = await Promise.all([
-    supabase.from("configuracoes").select("valor").eq("chave", "kenlo_feed_url").maybeSingle(),
-    supabase.from("etapas_funil").select("*").order("ordem"),
-    supabase.from("importacoes").select("*").order("created_at", { ascending: false }).limit(10),
-  ]);
-  const etapas = (etapasR.data ?? []) as Etapa[];
-  const urlFeed = cfg.data?.valor ?? "";
+  const cfg = await api<{ urlFeed: string; etapas: Etapa[]; importacoes: Importacao[] }>("/configuracoes");
+  const etapas = cfg.etapas;
+  const logs = { data: cfg.importacoes };
+  const urlFeed = cfg.urlFeed;
 
   return (
     <>
@@ -31,7 +31,7 @@ export default async function Configuracoes() {
               <p className="text-sm text-grafite/70">
                 O CRM importa a carteira de imóveis pelo <b>feed XML</b> que o Kenlo gera para os portais. No Kenlo Imob, acesse a área de
                 integrações com portais e copie a URL do XML (formato VRSync / Viva Real–ZAP ou o XML de carga). A sincronização automática roda
-                todos os dias pelo Vercel.
+                todos os dias pela API do CRM (Vercel Cron).
               </p>
               <form action={salvarFeed} className="space-y-2">
                 <label className="block">

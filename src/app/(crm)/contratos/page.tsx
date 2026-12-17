@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Indicador, Selo, Vazio, corStatusContrato } from "@/components/ui";
@@ -15,12 +16,13 @@ type Linha = Contrato & { imoveis: { titulo: string; codigo: string | null } | n
 export default async function ContratosPage({ searchParams }: PageProps<"/contratos">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const { supabase } = await getSessao();
-  const [equipe, opcoes] = await Promise.all([getEquipe(), getOpcoes()]);
-  let q = supabase.from("contratos").select("*, imoveis(titulo,codigo), cliente:contatos!contratos_cliente_id_fkey(nome)").order("created_at", { ascending: false }).limit(300);
-  if (p("status")) q = q.eq("status", p("status"));
-  if (p("tipo")) q = q.eq("tipo", p("tipo"));
-  const { data: rows, error } = await q;
+  const [equipe, opcoes, r] = await Promise.all([
+    getEquipe(),
+    getOpcoes(),
+    api<{ contratos: Linha[]; erro: string | null }>("/contratos", { busca: { status: p("status"), tipo: p("tipo") } }),
+  ]);
+  const rows = r.contratos;
+  const error = r.erro ? { message: r.erro } : null;
   const lista = (rows ?? []) as Linha[];
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
 

@@ -1,47 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { api } from "@/lib/api";
 import type { Profile } from "@/lib/types";
 
-/** Usuário logado + perfil. Redireciona para o login se não houver sessão. */
+type Me = { user: { id: string; email: string | null }; profile: Profile; isAdmin: boolean; secretConfigurada: boolean };
+
+/** Usuário logado + perfil (vem da API). Redireciona para o login se não houver sessão. */
 export const getSessao = cache(async () => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { data: perfil } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle<Profile>();
-  const profile: Profile =
-    perfil ??
-    ({
-      id: user.id,
-      nome: user.email?.split("@")[0] ?? "Usuário",
-      email: user.email ?? null,
-      telefone: null,
-      creci: null,
-      cargo: "corretor",
-      ativo: true,
-      meta_mensal: 0,
-      created_at: new Date().toISOString(),
-    } satisfies Profile);
-
+  const me = await api<Me>("/me");
   // Conta criada por "Solicitar acesso" ou desativada: fica fora do CRM.
-  if (!perfil || !perfil.ativo) redirect("/aguardando");
-
-  return { supabase, user, profile, isAdmin: profile.cargo === "admin" || profile.cargo === "gerente" };
+  if (!me.profile.ativo) redirect("/aguardando");
+  return me;
 });
 
-export async function exigirAdmin() {
-  const s = await getSessao();
-  if (!s.isAdmin) throw new Error("Apenas administradores e gerentes podem fazer isso.");
-  return s;
-}
+/** Para a tela de espera: não redireciona contas inativas. */
+export const getMe = cache(() => api<Me>("/me"));
 
-/** Lista de corretores ativos para selects. */
-export const getEquipe = cache(async () => {
-  const { supabase } = await getSessao();
-  const { data } = await supabase.from("profiles").select("*").order("nome");
-  return (data ?? []) as Profile[];
-});
+/** Lista da equipe para selects e nomes. */
+export const getEquipe = cache(() => api<Profile[]>("/equipe"));

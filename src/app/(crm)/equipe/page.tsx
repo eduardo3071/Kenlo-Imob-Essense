@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { getEquipe, getSessao } from "@/lib/auth";
-import { secretKeyConfigurada } from "@/lib/supabase/server";
 import { BotaoEnviar, Janela } from "@/components/client";
 import { Cabecalho, Selo } from "@/components/ui";
 import { ROTULOS, data } from "@/lib/format";
@@ -11,10 +10,10 @@ import { UserPlus } from "lucide-react";
 export const metadata = { title: "Equipe" };
 
 export default async function EquipePage() {
-  const { isAdmin, user } = await getSessao();
+  const { isAdmin, user, secretConfigurada } = await getSessao();
   if (!isAdmin) redirect("/");
   const equipe = await getEquipe();
-  const temServiceRole = secretKeyConfigurada();
+  const temServiceRole = secretConfigurada;
   const pendentes = equipe.filter((p) => !p.ativo);
 
   return (
@@ -28,7 +27,7 @@ export default async function EquipePage() {
               <NovoUsuario />
             </Janela>
           ) : (
-            <span className="text-xs text-grafite/50">Configure SUPABASE_SECRET_KEY (Secret key do Supabase) para criar usuários por aqui.</span>
+            <span className="text-xs text-grafite/50">Configure SUPABASE_SECRET_KEY (Secret key do Supabase) na API do CRM para criar usuários por aqui.</span>
           )
         }
       />

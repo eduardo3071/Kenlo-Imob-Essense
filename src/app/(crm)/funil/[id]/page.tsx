@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Plus, Trophy, XCircle, RotateCcw, FileSignature } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { apiFicha } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { BotaoConfirmar, Janela, BotaoEnviar } from "@/components/client";
 import { Cabecalho, Campo, Dado, Secao, Selo, corStatusNegocio, corStatusProposta } from "@/components/ui";
@@ -17,22 +18,26 @@ import { ContratoForm } from "../../contratos/contrato-form";
 
 export default async function NegocioPage({ params }: PageProps<"/funil/[id]">) {
   const { id } = await params;
-  const { supabase } = await getSessao();
-  const { data: n } = await supabase.from("negocios").select("*").eq("id", id).maybeSingle<Negocio>();
-  if (!n) notFound();
-
-  const [equipe, opcoes, contatoR, imovelR, atividadesR, interacoesR, propostasR, contratosR] = await Promise.all([
+  const [ficha, equipe, opcoes] = await Promise.all([
+    apiFicha<{
+      negocio: Negocio;
+      contato: Contato | null;
+      imovel: Imovel | null;
+      atividades: Atividade[];
+      interacoes: Interacao[];
+      propostas: Proposta[];
+      contratos: { id: string; numero: string | null; status: string }[];
+    }>(`/negocios/${id}`),
     getEquipe(),
     getOpcoes(),
-    n.contato_id ? supabase.from("contatos").select("*").eq("id", n.contato_id).maybeSingle<Contato>() : Promise.resolve({ data: null }),
-    n.imovel_id ? supabase.from("imoveis").select("*").eq("id", n.imovel_id).maybeSingle<Imovel>() : Promise.resolve({ data: null }),
-    supabase.from("atividades").select("*").eq("negocio_id", id).order("data_hora", { ascending: false }),
-    supabase.from("interacoes").select("*").eq("negocio_id", id).order("created_at", { ascending: false }),
-    supabase.from("propostas").select("*").eq("negocio_id", id).order("created_at", { ascending: false }),
-    supabase.from("contratos").select("id,numero,status").eq("negocio_id", id),
   ]);
-  const contato = contatoR.data as Contato | null;
-  const imovel = imovelR.data as Imovel | null;
+  if (!ficha) notFound();
+  const n = ficha.negocio;
+  const { contato, imovel } = ficha;
+  const atividadesR = { data: ficha.atividades };
+  const interacoesR = { data: ficha.interacoes };
+  const propostasR = { data: ficha.propostas };
+  const contratosR = { data: ficha.contratos };
   const propostas = (propostasR.data ?? []) as Proposta[];
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const etapaAtual = opcoes.etapas.findIndex((e) => e.id === n.etapa_id);

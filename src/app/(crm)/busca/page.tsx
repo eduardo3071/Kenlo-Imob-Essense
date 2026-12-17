@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSessao } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Cabecalho, Secao, Selo, corTemperatura } from "@/components/ui";
 import { ROTULOS, limparBusca } from "@/lib/format";
 import type { Contato, Imovel } from "@/lib/types";
@@ -10,14 +10,11 @@ export const metadata = { title: "Busca" };
 export default async function Busca({ searchParams }: PageProps<"/busca">) {
   const sp = await searchParams;
   const termo = limparBusca(typeof sp.q === "string" ? sp.q : "");
-  const { supabase } = await getSessao();
   if (!termo) return <Cabecalho titulo="Busca" subtitulo="Digite algo na barra de busca." />;
-
-  const [contatos, imoveis, negocios] = await Promise.all([
-    supabase.from("contatos").select("*").or(`nome.ilike.%${termo}%,email.ilike.%${termo}%,telefone.ilike.%${termo}%,cpf_cnpj.ilike.%${termo}%`).limit(20),
-    supabase.from("imoveis").select("*").or(`codigo.ilike.%${termo}%,titulo.ilike.%${termo}%,bairro.ilike.%${termo}%,endereco.ilike.%${termo}%`).limit(12),
-    supabase.from("negocios").select("id,titulo,status").ilike("titulo", `%${termo}%`).limit(20),
-  ]);
+  const r = await api<{ contatos: Contato[]; imoveis: Imovel[]; negocios: { id: string; titulo: string; status: string }[] }>("/busca", { busca: { q: termo } });
+  const contatos = { data: r.contatos };
+  const imoveis = { data: r.imoveis };
+  const negocios = { data: r.negocios };
 
   return (
     <>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { getEquipe, getSessao } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Secao } from "@/components/ui";
@@ -27,7 +28,6 @@ const diaBR = (d: Date) => new Date(d.getTime() - 3 * 3600_000).toISOString().sl
 export default async function AgendaPage({ searchParams }: PageProps<"/agenda">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const { supabase, user } = await getSessao();
   const [equipe, opcoes] = await Promise.all([getEquipe(), getOpcoes()]);
 
   const hojeStr = diaBR(new Date());
@@ -45,20 +45,11 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
     return `/agenda?${new URLSearchParams({ semana: diaBR(d), ...(p("corretor") ? { corretor: p("corretor") } : {}) })}`;
   };
 
+  const { user } = await getSessao();
   const corretor = p("corretor") === "todos" ? "" : p("corretor") || user.id;
-  let q = supabase
-    .from("atividades")
-    .select("*")
-    .gte("data_hora", new Date(`${dias[0]}T00:00:00-03:00`).toISOString())
-    .lte("data_hora", new Date(`${dias[6]}T23:59:59-03:00`).toISOString())
-    .order("data_hora");
-  if (corretor) q = q.eq("corretor_id", corretor);
-
-  let pend = supabase.from("atividades").select("*").eq("concluida", false).lt("data_hora", new Date().toISOString()).order("data_hora").limit(30);
-  if (corretor) pend = pend.eq("corretor_id", corretor);
-
-  const [{ data: semana }, { data: atrasadas }] = await Promise.all([q, pend]);
-  const atividades = (semana ?? []) as Atividade[];
+  const { atividades, atrasadas } = await api<{ atividades: Atividade[]; atrasadas: Atividade[] }>("/atividades", {
+    busca: { de: dias[0], ate: dias[6], corretor: p("corretor") },
+  });
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const fmtMes = new Date(`${dias[0]}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 

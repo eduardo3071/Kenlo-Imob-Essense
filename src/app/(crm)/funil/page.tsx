@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Selo, corStatusNegocio } from "@/components/ui";
@@ -17,13 +18,11 @@ export default async function FunilPage({ searchParams }: PageProps<"/funil">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const status = p("status") || "aberto";
-  const { supabase } = await getSessao();
-  const [equipe, opcoes] = await Promise.all([getEquipe(), getOpcoes()]);
-
-  let q = supabase.from("negocios").select("*, contatos(nome), imoveis(titulo,codigo)").eq("status", status).order("updated_at", { ascending: false }).limit(500);
-  if (p("corretor")) q = q.eq("corretor_id", p("corretor"));
-  if (p("tipo")) q = q.eq("tipo", p("tipo"));
-  const { data: rows } = await q;
+  const [equipe, opcoes, rows] = await Promise.all([
+    getEquipe(),
+    getOpcoes(),
+    api<NegocioJoin[]>("/negocios", { busca: { status, corretor: p("corretor"), tipo: p("tipo") } }),
+  ]);
   const negocios = (rows ?? []) as NegocioJoin[];
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const agora = Date.now();

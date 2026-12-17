@@ -1,41 +1,34 @@
 import Link from "next/link";
 import { getEquipe, getSessao } from "@/lib/auth";
-import { getOpcoes } from "@/lib/opcoes";
+import { api } from "@/lib/api";
 import { Indicador, Secao, Selo, corTemperatura } from "@/components/ui";
 import { ListaAtividades } from "@/components/historico";
 import { ROTULOS, data, moedaCompacta } from "@/lib/format";
-import type { Atividade, Contato } from "@/lib/types";
+import type { Atividade, Contato, Etapa } from "@/lib/types";
+
+type Painel = {
+  leadsMes: number;
+  quentes: number;
+  negociosAbertos: number;
+  valorFunil: number;
+  vendasMes: number;
+  ganhosMes: number;
+  minhasVendas: number;
+  imoveisDisponiveis: number;
+  imoveisCarteira: number;
+  porEtapa: (Etapa & { qtd: number; valor: number })[];
+  proximas: Atividade[];
+  recentes: Contato[];
+  pendentes: number;
+};
 
 export const metadata = { title: "Painel" };
 
 export default async function Painel() {
-  const { supabase, profile, isAdmin } = await getSessao();
-  const [equipe, opcoes] = await Promise.all([getEquipe(), getOpcoes()]);
-  const pendentes = isAdmin ? equipe.filter((e) => !e.ativo).length : 0;
+  const { profile } = await getSessao();
+  const [equipe, p] = await Promise.all([getEquipe(), api<Painel>("/painel")]);
+  const { pendentes, valorFunil, vendasMes, minhasVendas, porEtapa } = p;
   const agora = new Date();
-  const inicioMes = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1, 3)).toISOString();
-  const fimHoje = new Date(Date.now() + 2 * 86_400_000).toISOString();
-
-  const [leadsMes, abertos, ganhosMes, imoveis, proximas, recentes, quentes] = await Promise.all([
-    supabase.from("contatos").select("id", { count: "exact", head: true }).gte("created_at", inicioMes),
-    supabase.from("negocios").select("valor, etapa_id").eq("status", "aberto"),
-    supabase.from("negocios").select("valor, corretor_id").eq("status", "ganho").gte("fechado_em", inicioMes),
-    supabase.from("imoveis").select("status"),
-    supabase.from("atividades").select("*").eq("concluida", false).lte("data_hora", fimHoje).eq("corretor_id", profile.id).order("data_hora").limit(10),
-    supabase.from("contatos").select("*").order("created_at", { ascending: false }).limit(6),
-    supabase.from("contatos").select("id", { count: "exact", head: true }).eq("temperatura", "quente").eq("tipo", "lead"),
-  ]);
-
-  const negAbertos = abertos.data ?? [];
-  const valorFunil = negAbertos.reduce((s, n) => s + (Number(n.valor) || 0), 0);
-  const vendasMes = (ganhosMes.data ?? []).reduce((s, n) => s + (Number(n.valor) || 0), 0);
-  const minhasVendas = (ganhosMes.data ?? []).filter((n) => n.corretor_id === profile.id).reduce((s, n) => s + (Number(n.valor) || 0), 0);
-  const disp = (imoveis.data ?? []).filter((i) => i.status === "disponivel").length;
-  const porEtapa = opcoes.etapas.map((e) => ({
-    ...e,
-    qtd: negAbertos.filter((n) => n.etapa_id === e.id).length,
-    valor: negAbertos.filter((n) => n.etapa_id === e.id).reduce((s, n) => s + (Number(n.valor) || 0), 0),
-  }));
   const maxQtd = Math.max(1, ...porEtapa.map((e) => e.qtd));
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const meta = Number(profile.meta_mensal) || 0;
@@ -59,10 +52,10 @@ export default async function Painel() {
       )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Indicador rotulo="Novos leads no mês" valor={leadsMes.count ?? 0} detalhe={`${quentes.count ?? 0} leads quentes`} href="/contatos?tipo=lead" />
-        <Indicador rotulo="Negócios em andamento" valor={negAbertos.length} detalhe={`${moedaCompacta(valorFunil)} no funil`} href="/funil" />
-        <Indicador rotulo="Vendas no mês" valor={moedaCompacta(vendasMes)} detalhe={`${(ganhosMes.data ?? []).length} negócio(s) ganhos`} href="/funil?status=ganho" />
-        <Indicador rotulo="Imóveis disponíveis" valor={disp} detalhe={`${(imoveis.data ?? []).length} na carteira`} href="/imoveis" />
+        <Indicador rotulo="Novos leads no mês" valor={p.leadsMes} detalhe={`${p.quentes} leads quentes`} href="/contatos?tipo=lead" />
+        <Indicador rotulo="Negócios em andamento" valor={p.negociosAbertos} detalhe={`${moedaCompacta(valorFunil)} no funil`} href="/funil" />
+        <Indicador rotulo="Vendas no mês" valor={moedaCompacta(vendasMes)} detalhe={`${p.ganhosMes} negócio(s) ganhos`} href="/funil?status=ganho" />
+        <Indicador rotulo="Imóveis disponíveis" valor={p.imoveisDisponiveis} detalhe={`${p.imoveisCarteira} na carteira`} href="/imoveis" />
         <Indicador
           rotulo="Minha meta do mês"
           valor={meta ? `${Math.round((minhasVendas / meta) * 100)}%` : moedaCompacta(minhasVendas)}
@@ -104,7 +97,7 @@ export default async function Painel() {
             </Link>
           }
         >
-          <ListaAtividades itens={(proximas.data ?? []) as Atividade[]} />
+          <ListaAtividades itens={p.proximas} />
         </Secao>
 
         <Secao
@@ -129,7 +122,7 @@ export default async function Painel() {
                 </tr>
               </thead>
               <tbody>
-                {((recentes.data ?? []) as Contato[]).map((c) => (
+                {p.recentes.map((c) => (
                   <tr key={c.id}>
                     <td>
                       <Link href={`/contatos/${c.id}`} className="link">

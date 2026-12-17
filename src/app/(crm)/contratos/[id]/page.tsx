@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { apiFicha } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { BotaoConfirmar, Janela } from "@/components/client";
 import { Cabecalho, Selo, corStatusContrato } from "@/components/ui";
@@ -13,19 +14,13 @@ import { BotaoImprimir } from "./imprimir";
 
 export default async function ContratoPage({ params }: PageProps<"/contratos/[id]">) {
   const { id } = await params;
-  const { supabase } = await getSessao();
-  const { data: c } = await supabase.from("contratos").select("*").eq("id", id).maybeSingle<Contrato>();
-  if (!c) notFound();
-  const [equipe, opcoes, cli, prop, imo] = await Promise.all([
+  const [ficha, equipe, opcoes] = await Promise.all([
+    apiFicha<{ contrato: Contrato; cliente: Contato | null; proprietario: Contato | null; imovel: Imovel | null }>(`/contratos/${id}`),
     getEquipe(),
     getOpcoes(),
-    c.cliente_id ? supabase.from("contatos").select("*").eq("id", c.cliente_id).maybeSingle<Contato>() : Promise.resolve({ data: null }),
-    c.proprietario_id ? supabase.from("contatos").select("*").eq("id", c.proprietario_id).maybeSingle<Contato>() : Promise.resolve({ data: null }),
-    c.imovel_id ? supabase.from("imoveis").select("*").eq("id", c.imovel_id).maybeSingle<Imovel>() : Promise.resolve({ data: null }),
   ]);
-  const cliente = cli.data as Contato | null;
-  const proprietario = prop.data as Contato | null;
-  const imovel = imo.data as Imovel | null;
+  if (!ficha) notFound();
+  const { contrato: c, cliente, proprietario, imovel } = ficha;
   const corretor = equipe.find((e) => e.id === c.corretor_id);
   const parte = (rotulo: string, p: Contato | null) => (
     <div>

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Plus, RefreshCw, LayoutGrid, List } from "lucide-react";
 import { getEquipe, getSessao } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Selo, Vazio, corStatusImovel } from "@/components/ui";
-import { ROTULOS, TIPOS_IMOVEL, limparBusca, numero, parseNumero } from "@/lib/format";
+import { ROTULOS, TIPOS_IMOVEL, limparBusca, numero } from "@/lib/format";
 import type { Imovel } from "@/lib/types";
 import { CardImovel, precoPrincipal } from "./card-imovel";
 import { ImovelForm } from "./imovel-form";
@@ -13,35 +14,29 @@ export const metadata = { title: "Imóveis" };
 export default async function ImoveisPage({ searchParams }: PageProps<"/imoveis">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const { supabase, isAdmin } = await getSessao();
-  const equipe = await getEquipe();
-
-  let q = supabase.from("imoveis").select("*", { count: "exact" }).limit(300);
-  const ordem = p("ordem") || "recentes";
-  if (ordem === "menor") q = q.order("valor_venda", { ascending: true, nullsFirst: false });
-  else if (ordem === "maior") q = q.order("valor_venda", { ascending: false, nullsFirst: false });
-  else q = q.order("destaque", { ascending: false }).order("updated_at", { ascending: false });
-
-  const busca = limparBusca(p("q"));
-  if (busca) q = q.or(`titulo.ilike.%${busca}%,codigo.ilike.%${busca}%,bairro.ilike.%${busca}%,cidade.ilike.%${busca}%,endereco.ilike.%${busca}%`);
-  if (p("status")) q = q.eq("status", p("status"));
-  else q = q.neq("status", "inativo");
-  if (p("finalidade") === "venda") q = q.in("finalidade", ["venda", "venda_locacao"]);
-  if (p("finalidade") === "locacao") q = q.in("finalidade", ["locacao", "venda_locacao"]);
-  if (p("tipo")) q = q.eq("tipo", p("tipo"));
-  if (p("quartos")) q = q.gte("quartos", Number(p("quartos")));
-  const campoValor = p("finalidade") === "locacao" ? "valor_locacao" : "valor_venda";
-  const vmin = parseNumero(p("min"));
-  const vmax = parseNumero(p("max"));
-  if (vmin) q = q.gte(campoValor, vmin);
-  if (vmax) q = q.lte(campoValor, vmax);
-  if (p("origem")) q = q.eq("origem", p("origem"));
-
-  const [{ data, count }, props, ultima] = await Promise.all([
-    q,
-    supabase.from("contatos").select("id,nome").eq("tipo", "proprietario").order("nome"),
-    supabase.from("importacoes").select("created_at,total").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  const { isAdmin } = await getSessao();
+  const [equipe, r, proprietarios] = await Promise.all([
+    getEquipe(),
+    api<{ imoveis: Imovel[]; total: number; ultimaImportacao: { created_at: string; total: number | null } | null }>("/imoveis", {
+      busca: {
+        ordem: p("ordem"),
+        q: limparBusca(p("q")),
+        status: p("status"),
+        finalidade: p("finalidade"),
+        tipo: p("tipo"),
+        quartos: p("quartos"),
+        min: p("min"),
+        max: p("max"),
+        origem: p("origem"),
+      },
+    }),
+    api<{ id: string; nome: string }[]>("/contatos/proprietarios"),
   ]);
+  const ordem = p("ordem") || "recentes";
+  const data = r.imoveis;
+  const count = r.total;
+  const props = { data: proprietarios };
+  const ultima = { data: r.ultimaImportacao };
   const imoveis = (data ?? []) as Imovel[];
   const modo = p("modo") === "lista" ? "lista" : "grade";
   const urlModo = (m: string) => `/imoveis?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string")) as Record<string, string>, modo: m })}`;

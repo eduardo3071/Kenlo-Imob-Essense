@@ -2,7 +2,14 @@
 
 CRM de gestão de vendas e locação da **Essense Negócios Imobiliários**, com a identidade visual da marca (logo, fonte PGF Now e cores oficiais), integrado ao **Kenlo Imob** pelo feed XML de imóveis.
 
-Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
+Feito em duas partes, no mesmo repositório, publicadas no Vercel:
+
+| Parte | Pasta | O que faz |
+| --- | --- | --- |
+| **API (backend)** | [`backend/`](backend) | **NestJS 11**. Todas as regras de negócio e todo o acesso ao banco (Supabase): contatos, funil, imóveis, agenda, propostas, contratos, equipe, relatórios, Kenlo e entrada de leads |
+| **Telas (frontend)** | raiz (`src/`) | **Next.js 16**. Login (Supabase Auth) e as telas; cada página e cada formulário chama a API com o token do usuário logado |
+
+O banco continua protegido pelo RLS: a API age **como o usuário logado** (token do Supabase Auth). A Secret key só é usada na API para a entrada de leads, o cron do Kenlo e a criação de usuários.
 
 ## Funcionalidades
 
@@ -19,7 +26,7 @@ Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
 | **Equipe** (admin) | Criar usuários, cargos (admin, gerente, corretor), CRECI, metas, ativar/desativar |
 | **Configurações** (admin) | Integração Kenlo (URL do feed, sincronizar agora, importar arquivo XML, histórico), etapas do funil personalizáveis, API de captação de leads |
 | **Busca global** | Leads, negócios e imóveis por nome, telefone, código, bairro… |
-| **API de leads** | `POST /api/leads` recebe leads do site, pedidos do WhatsApp e o status do Portal da Equipe (ver [Sincronização](#sincronização-com-o-site-o-whatsapp-e-o-portal)) |
+| **API de leads** | `POST /api/leads` (no endereço do CRM, repassado para a API) ou `POST /leads` (direto na API) recebe leads do site, pedidos do WhatsApp e o status do Portal da Equipe (ver [Sincronização](#sincronização-com-o-site-o-whatsapp-e-o-portal)) |
 
 ## Como colocar no ar
 
@@ -31,7 +38,16 @@ Feito em Next.js 16 + Supabase, pronto para publicar no Vercel.
 
 ### 2. Rodar no computador (opcional)
 
-Copie `.env.example` para `.env.local`, preencha as chaves e rode:
+São dois terminais. **API** (porta 4000):
+
+```powershell
+cd backend
+copy .env.example .env   # preencha as chaves
+npm install
+npm run dev
+```
+
+**Telas** (porta 3000): copie `.env.example` para `.env.local`, preencha e rode na raiz:
 
 ```powershell
 npm install
@@ -40,22 +56,31 @@ npm run dev
 
 Abra http://localhost:3000.
 
-### 3. Publicar no Vercel
+### 3. Publicar no Vercel (dois projetos, mesmo repositório)
 
-1. Em [vercel.com/new](https://vercel.com/new), importe o repositório `eduardo3071/Kenlo-Imob-Essense`.
-2. Em **Environment Variables**, cadastre as variáveis do `.env.example`:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ← Publishable key
-   - `SUPABASE_SECRET_KEY` ← Secret key (fica só no servidor)
-   - Os nomes antigos `NEXT_PUBLIC_SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` também funcionam, caso já tenham sido cadastrados assim.
-   - `KENLO_FEED_URL` (opcional, pode ser salva na tela Configurações)
-   - `CRON_SECRET` e `LEADS_API_TOKEN` (textos aleatórios longos)
-3. Clique em **Deploy**.
-4. No Supabase, em **Authentication → URL Configuration**, coloque o endereço do Vercel em *Site URL*, para que os links de recuperação de senha funcionem.
+**a) API — projeto novo.** Em [vercel.com/new](https://vercel.com/new), importe de novo `eduardo3071/Kenlo-Imob-Essense` e, antes do Deploy:
+
+- **Root Directory:** `backend` (Framework Preset: *Other*; o resto vem do [`backend/vercel.json`](backend/vercel.json)).
+- **Environment Variables** (ver [`backend/.env.example`](backend/.env.example)):
+  - `SUPABASE_URL` ← Project URL
+  - `SUPABASE_PUBLISHABLE_KEY` ← Publishable key
+  - `SUPABASE_SECRET_KEY` ← Secret key
+  - `LEADS_API_TOKEN` ← o **mesmo** token já usado pelo site e pelo n8n
+  - `CRON_SECRET` (texto aleatório longo) e `KENLO_FEED_URL` (opcional)
+- Deploy. Ao abrir `https://SEU-PROJETO-API.vercel.app/leads` deve aparecer `"ok": true`; a raiz mostra a documentação (Swagger). A da Essense é https://essense-crm-api.vercel.app.
+
+**b) Telas — projeto atual** (`essense-crm`). Em **Settings → Environment Variables**:
+
+- Adicione `API_URL` = endereço da API do passo (a), sem barra no fim.
+- Mantenha `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (login).
+- `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `LEADS_API_TOKEN` e `KENLO_FEED_URL` passam a ser usados só pela API; podem ser removidos daqui depois que a API estiver no ar.
+- Redeploy.
+
+No Supabase, em **Authentication → URL Configuration**, coloque o endereço das telas em *Site URL*, para que os links de recuperação de senha funcionem.
 
 ### 4. Conectar o Kenlo
 
-No Kenlo Imob, pegue a URL do XML de integração com portais (formato VRSync / Viva Real–ZAP ou XML de carga). No CRM, abra **Configurações → Integração Kenlo**, salve a URL e clique em **Sincronizar agora**. Depois disso o Vercel sincroniza todo dia às 6h (horário de Brasília), conforme o `vercel.json`.
+No Kenlo Imob, pegue a URL do XML de integração com portais (formato VRSync / Viva Real–ZAP ou XML de carga). No CRM, abra **Configurações → Integração Kenlo**, salve a URL e clique em **Sincronizar agora**. Depois disso a API sincroniza todo dia às 6h (horário de Brasília), pelo Vercel Cron do [`backend/vercel.json`](backend/vercel.json).
 
 - Imóveis novos entram como *Disponível*.
 - Nos imóveis existentes, preço, descrição e fotos são atualizados, mas o status do CRM (reservado, vendido…) é mantido.
@@ -96,7 +121,7 @@ npm run importar:kenlo -- "C:\caminho\Backup-Essense"
 
 ## Sincronização com o site, o WhatsApp e o Portal
 
-Tudo entra pelo `POST /api/leads` (token `LEADS_API_TOKEN` no cabeçalho `Authorization: Bearer …`). A lógica está em [`src/lib/integracoes.ts`](src/lib/integracoes.ts).
+Tudo entra pelo `POST /api/leads` (token `LEADS_API_TOKEN` no cabeçalho `Authorization: Bearer …`). O endereço do CRM continua o mesmo: as telas repassam para a API (`POST /leads`). A lógica está em [`backend/src/comum/integracoes.ts`](backend/src/comum/integracoes.ts).
 
 | De onde | Como chega | O que vira no CRM |
 | --- | --- | --- |
@@ -112,10 +137,28 @@ Tudo entra pelo `POST /api/leads` (token `LEADS_API_TOKEN` no cabeçalho `Author
 ## Estrutura
 
 ```
-src/app/(crm)/      telas do CRM (painel, contatos, funil, imoveis, agenda, propostas, contratos, relatorios, equipe, configuracoes)
-src/app/api/        API de leads e cron de sincronização do Kenlo
-src/lib/kenlo.ts    leitor do feed XML do Kenlo (VRSync e Carga)
-supabase/schema.sql tabelas, regras de segurança (RLS) e bucket de fotos
+backend/src/              API NestJS (um controller por módulo)
+  comum/                  autenticação (token do Supabase), acesso ao Supabase, Kenlo (XML/CSV), integrações
+  contatos/ negocios/ imoveis/ agenda/ propostas/ contratos/ equipe/ configuracoes/ painel/ leads/ geral/
+backend/api/index.js      função da Vercel que serve a API
+src/app/(crm)/            telas do CRM; actions.ts de cada tela chamam a API
+src/lib/api.ts            cliente da API (envia o token do usuário logado)
+supabase/schema.sql       tabelas, regras de segurança (RLS) e bucket de fotos
 scripts/importar-backup-kenlo.mjs  importação do backup completo do Kenlo (planilhas .xlsx)
-public/brand/       logos Essense      src/fonts/  fonte PGF Now
+public/brand/             logos Essense      src/fonts/  fonte PGF Now
 ```
+
+### Rotas da API
+
+Documentação interativa (Swagger UI): https://essense-crm-api.vercel.app/ · especificação OpenAPI em `/openapi.json`. Para testar, use `POST /auth/login` com seu e-mail e senha do CRM, copie o `access_token` e clique em **Authorize**.
+
+Todas pedem `Authorization: Bearer <token do Supabase Auth>`, menos `/leads` (token de leads) e `/kenlo/sync` (`CRON_SECRET`).
+
+| Rota | |
+| --- | --- |
+| `POST /auth/login` | e-mail e senha → token (para o Swagger) |
+| `GET/PATCH /me`, `GET /equipe`, `GET /opcoes`, `GET /busca?q=` | sessão, perfil, listas e busca global |
+| `GET /painel`, `GET /relatorios?periodo=` | indicadores |
+| `/contatos`, `/interacoes`, `/negocios`, `/imoveis` (+ `POST /imoveis/fotos`), `/atividades`, `/propostas`, `/contratos` | cadastro (GET lista, GET `:id`, POST, PATCH `:id`, DELETE `:id` e ações como `/negocios/:id/mover`) |
+| `/equipe` (POST, PATCH `:id`, POST `:id/aprovar`), `/configuracoes`, `POST /kenlo/sincronizar` | só administradores e gerentes |
+| `GET/POST /leads`, `GET /kenlo/sync` | integrações |

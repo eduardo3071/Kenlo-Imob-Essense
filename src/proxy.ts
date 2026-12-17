@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
-const PUBLICAS = ["/login", "/api/leads", "/api/kenlo/sync", "/configurar", "/auth"];
+const PUBLICAS = ["/login", "/api/leads", "/configurar", "/auth"];
 
 export async function proxy(request: NextRequest) {
   const url = SUPABASE_URL;

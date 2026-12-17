@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Plus, MapPin, Share2 } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { getEquipe } from "@/lib/auth";
+import { api, apiFicha } from "@/lib/api";
 import { getOpcoes } from "@/lib/opcoes";
 import { BotaoConfirmar, Janela } from "@/components/client";
 import { Cabecalho, Dado, Secao, Selo, corStatusImovel, corStatusNegocio } from "@/components/ui";
@@ -17,19 +18,25 @@ import { Galeria } from "./galeria";
 
 export default async function ImovelPage({ params }: PageProps<"/imoveis/[id]">) {
   const { id } = await params;
-  const { supabase } = await getSessao();
-  const { data: i } = await supabase.from("imoveis").select("*").eq("id", id).maybeSingle<Imovel>();
-  if (!i) notFound();
-
-  const [equipe, opcoes, props, negociosR, atividadesR, interessadosR, proprietarioR] = await Promise.all([
+  const [ficha, equipe, opcoes, proprietariosLista] = await Promise.all([
+    apiFicha<{
+      imovel: Imovel;
+      negocios: Negocio[];
+      atividades: Atividade[];
+      interessados: Pick<Contato, "id" | "nome" | "telefone" | "temperatura">[];
+      proprietario: Contato | null;
+    }>(`/imoveis/${id}`),
     getEquipe(),
     getOpcoes(),
-    supabase.from("contatos").select("id,nome").eq("tipo", "proprietario").order("nome"),
-    supabase.from("negocios").select("*").eq("imovel_id", id).order("created_at", { ascending: false }),
-    supabase.from("atividades").select("*").eq("imovel_id", id).order("data_hora", { ascending: false }),
-    supabase.from("contatos").select("id,nome,telefone,temperatura").eq("imovel_interesse_id", id),
-    i.proprietario_id ? supabase.from("contatos").select("*").eq("id", i.proprietario_id).maybeSingle<Contato>() : Promise.resolve({ data: null }),
+    api<{ id: string; nome: string }[]>("/contatos/proprietarios"),
   ]);
+  if (!ficha) notFound();
+  const i = ficha.imovel;
+  const props = { data: proprietariosLista };
+  const negociosR = { data: ficha.negocios };
+  const atividadesR = { data: ficha.atividades };
+  const interessadosR = { data: ficha.interessados };
+  const proprietarioR = { data: ficha.proprietario };
   const nomes = Object.fromEntries(equipe.map((e) => [e.id, e.nome]));
   const negocios = (negociosR.data ?? []) as Negocio[];
   const proprietario = proprietarioR.data as Contato | null;

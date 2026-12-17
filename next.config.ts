@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // A entrada de leads (site, n8n) continua no mesmo endereço: o Next só repassa para a API NestJS.
+  async rewrites() {
+    const api = (process.env.API_URL || "http://localhost:4000").replace(/\/+$/, "");
+    return [{ source: "/api/leads", destination: `${api}/leads` }];
+  },
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },
   },

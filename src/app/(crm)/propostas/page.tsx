@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
-import { getSessao } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Selo, Vazio, corStatusProposta } from "@/components/ui";
 import { ROTULOS, data, moeda } from "@/lib/format";
@@ -19,10 +19,11 @@ type Linha = Proposta & {
 export default async function PropostasPage({ searchParams }: PageProps<"/propostas">) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "";
-  const { supabase } = await getSessao();
-  let q = supabase.from("propostas").select("*, negocios(titulo), contatos(nome), imoveis(titulo,codigo,valor_venda)").order("created_at", { ascending: false }).limit(300);
-  if (status) q = q.eq("status", status);
-  const [{ data: rows }, negs] = await Promise.all([q, supabase.from("negocios").select("id,titulo").eq("status", "aberto").order("titulo")]);
+  const [rows, negociosAbertos] = await Promise.all([
+    api<Linha[]>("/propostas", { busca: { status } }),
+    api<{ id: string; titulo: string }[]>("/negocios/abertos"),
+  ]);
+  const negs = { data: negociosAbertos };
   const lista = (rows ?? []) as Linha[];
 
   return (
