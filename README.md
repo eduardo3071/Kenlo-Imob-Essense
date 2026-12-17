@@ -101,7 +101,7 @@ Tudo entra pelo `POST /api/leads` (token `LEADS_API_TOKEN` no cabeçalho `Author
 | De onde | Como chega | O que vira no CRM |
 | --- | --- | --- |
 | **Site** (formulários) | Na hora, pelo próprio site (`CRM_LEADS_URL` + `LEADS_API_TOKEN` na Vercel do site) | Contato (lead quente), histórico e negócio no funil; se citou um imóvel, liga o imóvel e o corretor dele |
-| **WhatsApp: pedidos** do assistente | n8n, workflow *Sincronizar WhatsApp e Portal com o CRM*, a cada 15 min | Contato, histórico (tipo WhatsApp) e **tarefa na agenda**; *Quer alugar*, *Vendas* e *Financiamento* abrem também um **negócio** no funil. Boleto, manutenção e rescisão marcam o contato como cliente |
+| **WhatsApp: pedidos** do assistente | n8n, dentro do *Assistente de Locação Essense (WhatsApp)*, 1 vez por dia às 20h | Contato, histórico (tipo WhatsApp) e **tarefa na agenda**; *Quer alugar*, *Vendas* e *Financiamento* abrem também um **negócio** no funil. Boleto, manutenção e rescisão marcam o contato como cliente |
 | **WhatsApp: conversas** | mesmo workflow | Contato novo (sem negócio nem tarefa), para ninguém ficar de fora |
 | **Portal da Equipe** (status/responsável dos pedidos) | mesmo workflow | Anotação no histórico; ao marcar *Concluído* a tarefa do CRM é concluída |
 
