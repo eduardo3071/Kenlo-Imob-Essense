@@ -12,6 +12,21 @@ import { type Corpo, limparBusca, parseNumero, texto } from "../comum/util";
 export class GeralController {
   constructor(private readonly supabase: SupabaseService) {}
 
+  /** Mostra se a API está no ar e qual versão (commit) a Vercel publicou. */
+  @Get("saude")
+  @Publica()
+  saude() {
+    return {
+      ok: true,
+      api: "CRM Essense",
+      versao: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7),
+      supabase_configurado: this.supabase.configurado(),
+      secret_configurada: this.supabase.secretConfigurada(),
+      leads_token_configurado: Boolean(process.env.LEADS_API_TOKEN),
+      cron_configurado: Boolean(process.env.CRON_SECRET),
+    };
+  }
+
   /**
    * Entrar com e-mail e senha do CRM e receber o token de acesso.
    * No Swagger: rode esta rota, copie o access_token e clique em "Authorize".
