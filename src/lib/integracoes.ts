@@ -61,12 +61,13 @@ export async function receber(supabase: SupabaseClient, e: Entrada) {
 
   // 1) Já recebido? Só acompanha a mudança de status/responsável.
   if (e.id_externo) {
-    const { data: antes } = await supabase
+    const { data: antes, error: erroAntes } = await supabase
       .from("integracoes_recebidas")
       .select("contato_id,negocio_id,atividade_id,status")
       .eq("origem", fonte)
       .eq("id_externo", e.id_externo)
       .maybeSingle();
+    if (erroAntes) throw new Error(`Integrações: ${erroAntes.message}`);
     if (antes) {
       if (!status || status === antes.status) return { ok: true, situacao: "sem_mudanca", contato_id: antes.contato_id };
       const partes = [`Status no Portal da Equipe: ${STATUS[status] ?? status}`];
@@ -96,7 +97,8 @@ export async function receber(supabase: SupabaseClient, e: Entrada) {
   let contatoId: string | null = null;
   let corretor: string | null = null;
   if (e.telefone) {
-    const { data } = await supabase.rpc("contato_por_telefone", { t: e.telefone });
+    const { data, error } = await supabase.rpc("contato_por_telefone", { t: e.telefone });
+    if (error) throw new Error(`Busca por telefone: ${error.message}`);
     contatoId = (data as string | null) ?? null;
   }
   if (!contatoId && e.email) {
@@ -192,8 +194,8 @@ export async function receber(supabase: SupabaseClient, e: Entrada) {
     atividadeId = data?.id ?? null;
   }
 
-  if (e.id_externo)
-    await supabase.from("integracoes_recebidas").upsert({
+  if (e.id_externo) {
+    const { error } = await supabase.from("integracoes_recebidas").upsert({
       origem: fonte,
       id_externo: e.id_externo,
       contato_id: contatoId,
@@ -201,6 +203,8 @@ export async function receber(supabase: SupabaseClient, e: Entrada) {
       atividade_id: atividadeId,
       status,
     });
+    if (error) throw new Error(`Integrações: ${error.message}`);
+  }
 
   return { ok: true, situacao: novo ? "contato_criado" : "contato_existente", contato_id: contatoId, negocio_id: negocioId };
 }

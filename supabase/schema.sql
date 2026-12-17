@@ -495,6 +495,8 @@ language sql stable set search_path = '' as $$
   order by created_at limit 1
 $$;
 revoke execute on function public.contato_por_telefone(text) from public, anon, authenticated;
+grant execute on function public.contato_por_telefone(text) to service_role;
+grant execute on function public.chave_telefone(text) to service_role;
 
 create table if not exists public.integracoes_recebidas (
   origem text not null,
@@ -510,3 +512,4 @@ create table if not exists public.integracoes_recebidas (
 alter table public.integracoes_recebidas enable row level security;
 drop policy if exists "integracoes_ler" on public.integracoes_recebidas;
 create policy "integracoes_ler" on public.integracoes_recebidas for select to authenticated using (public.is_member());
+grant all on table public.integracoes_recebidas to service_role;
