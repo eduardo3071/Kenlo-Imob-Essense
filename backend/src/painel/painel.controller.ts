@@ -1,8 +1,11 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Controller, Get, Query } from "@nestjs/common";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
 
 type Etapa = { id: string; nome: string; ordem: number; cor: string };
 
+@ApiTags("Painel e relatórios")
+@ApiBearerAuth()
 @Controller()
 export class PainelController {
   /** Indicadores da tela inicial. */

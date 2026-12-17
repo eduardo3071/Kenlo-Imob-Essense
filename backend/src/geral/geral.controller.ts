@@ -1,12 +1,30 @@
-import { BadRequestException, Body, Controller, Get, Patch, Query } from "@nestjs/common";
-import { AceitaInativo, type Sessao, SessaoAtual } from "../comum/sessao";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { BadRequestException, Body, Controller, Get, HttpCode, Patch, Post, Query, UnauthorizedException } from "@nestjs/common";
+import { ApiBody } from "@nestjs/swagger";
+import { AceitaInativo, Publica, type Sessao, SessaoAtual } from "../comum/sessao";
 import { SupabaseService } from "../comum/supabase.service";
 import type { Etapa, Profile } from "../comum/tipos";
 import { type Corpo, limparBusca, parseNumero, texto } from "../comum/util";
 
+@ApiTags("Sessão, equipe e busca")
+@ApiBearerAuth()
 @Controller()
 export class GeralController {
   constructor(private readonly supabase: SupabaseService) {}
+
+  /**
+   * Entrar com e-mail e senha do CRM e receber o token de acesso.
+   * No Swagger: rode esta rota, copie o access_token e clique em "Authorize".
+   */
+  @Post("auth/login")
+  @Publica()
+  @HttpCode(200)
+  @ApiBody({ schema: { type: "object", required: ["email", "senha"], properties: { email: { type: "string" }, senha: { type: "string", format: "password" } } } })
+  async login(@Body() f: Corpo) {
+    const { data, error } = await this.supabase.entrar(String(f.email ?? "").trim(), String(f.senha ?? ""));
+    if (error || !data.session) throw new UnauthorizedException("E-mail ou senha incorretos.");
+    return { access_token: data.session.access_token, expires_in: data.session.expires_in, token_type: "bearer" };
+  }
 
   /** Usuário logado e perfil (também para contas ainda não aprovadas). */
   @Get("me")

@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { BadRequestException, Body, Controller, Param, Patch, Post } from "@nestjs/common";
 import { falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual, SoAdmin } from "../comum/sessao";
@@ -7,6 +8,8 @@ import { type Corpo, marcado, parseNumero, texto } from "../comum/util";
 const CARGOS = ["admin", "gerente", "corretor"];
 
 @SoAdmin()
+@ApiTags("Equipe (admin)")
+@ApiBearerAuth()
 @Controller("equipe")
 export class EquipeController {
   constructor(private readonly supabase: SupabaseService) {}

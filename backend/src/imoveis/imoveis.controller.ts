@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFiles, UseInterceptors } from "@nestjs/common";
 import { FilesInterceptor } from "@nestjs/platform-express";
 import { existe, falhou } from "../comum/erro";
@@ -41,6 +42,8 @@ function dadosImovel(f: Corpo) {
 
 const CODIGO_REPETIDO = { "23505": "Já existe um imóvel com este código." };
 
+@ApiTags("Imóveis")
+@ApiBearerAuth()
 @Controller("imoveis")
 export class ImoveisController {
   @Get()
@@ -95,6 +98,8 @@ export class ImoveisController {
 
   /** Envia fotos para o Supabase Storage (bucket "imoveis") e devolve as URLs públicas. */
   @Post("fotos")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({ schema: { type: "object", properties: { arquivos: { type: "array", items: { type: "string", format: "binary" } } } } })
   @UseInterceptors(FilesInterceptor("arquivos", 20, { limits: { fileSize: 4 * 1024 * 1024 } }))
   async fotos(@SessaoAtual() { db, user }: Sessao, @UploadedFiles() arquivos: Express.Multer.File[] = []) {
     const urls: string[] = [];

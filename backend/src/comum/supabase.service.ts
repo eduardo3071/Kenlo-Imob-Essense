@@ -33,6 +33,13 @@ export class SupabaseService {
     });
   }
 
+  /** Login com e-mail e senha (Supabase Auth). Usado pelo Swagger para obter o token. */
+  async entrar(email: string, senha: string) {
+    if (!this.configurado()) throw new InternalServerErrorException("SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY não configuradas na API.");
+    const cliente = createClient(this.url, this.publishable, { auth: { persistSession: false, autoRefreshToken: false } });
+    return cliente.auth.signInWithPassword({ email, password: senha });
+  }
+
   /** Troca a senha do próprio usuário (Supabase Auth, com o token dele; não precisa da Secret key). */
   async trocarSenha(token: string, senha: string) {
     const r = await fetch(`${this.url}/auth/v1/user`, {

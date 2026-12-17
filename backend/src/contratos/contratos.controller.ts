@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { existe, falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
@@ -30,6 +31,8 @@ function dadosContrato(f: Corpo, userId: string) {
   };
 }
 
+@ApiTags("Contratos")
+@ApiBearerAuth()
 @Controller("contratos")
 export class ContratosController {
   @Get()

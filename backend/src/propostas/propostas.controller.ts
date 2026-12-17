@@ -1,8 +1,11 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
 import { type Corpo, moeda, parseNumero, STATUS_PROPOSTA, texto } from "../comum/util";
 
+@ApiTags("Propostas")
+@ApiBearerAuth()
 @Controller("propostas")
 export class PropostasController {
   @Get()

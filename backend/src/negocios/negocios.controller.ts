@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { existe, falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
@@ -25,6 +26,8 @@ function dadosNegocio(f: Corpo, userId: string) {
   };
 }
 
+@ApiTags("Funil (negócios)")
+@ApiBearerAuth()
 @Controller("negocios")
 export class NegociosController {
   /** Quadro do funil (com nome do contato e do imóvel). */

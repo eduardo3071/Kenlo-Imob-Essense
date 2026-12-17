@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiBody, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Get, Headers, HttpCode, HttpException, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { timingSafeEqual } from "node:crypto";
@@ -7,6 +8,7 @@ import { SupabaseService } from "../comum/supabase.service";
 
 /** Entrada de leads do site, pedidos do WhatsApp (n8n) e status do Portal da Equipe. */
 @Publica()
+@ApiTags("Leads (integrações)")
 @Controller("leads")
 export class LeadsController {
   constructor(private readonly supabase: SupabaseService) {}
@@ -24,6 +26,14 @@ export class LeadsController {
 
   @Post()
   @HttpCode(200)
+  @ApiBearerAuth("token-leads")
+  @ApiBody({
+    schema: {
+      type: "object",
+      description: "Um item, ou um lote { itens: [...] } (até 200).",
+      example: { nome: "Maria Silva", telefone: "(27) 99999-0000", email: "maria@exemplo.com", mensagem: "Quero visitar", codigo_imovel: "AP0123", origem: "Site", fonte: "site", id_externo: "form-123", assunto: "interesse" },
+    },
+  })
   async receber(
     @Res({ passthrough: true }) res: Response,
     @Headers("authorization") auth: string | undefined, @Query("token") tokenUrl: string | undefined, @Body() corpo: Record<string, unknown>) {

@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
@@ -17,6 +18,8 @@ function dadosAtividade(f: Corpo, userId: string) {
   };
 }
 
+@ApiTags("Agenda")
+@ApiBearerAuth()
 @Controller("atividades")
 export class AgendaController {
   /**

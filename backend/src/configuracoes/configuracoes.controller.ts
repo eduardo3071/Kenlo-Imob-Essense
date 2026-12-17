@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from "@nestjs/swagger";
 import { BadRequestException, Body, Controller, Delete, Get, Headers, HttpException, Param, Post, Put, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { timingSafeEqual } from "node:crypto";
@@ -9,6 +10,8 @@ import { SupabaseService } from "../comum/supabase.service";
 import { type Corpo, inteiro, marcado, texto } from "../comum/util";
 
 @SoAdmin()
+@ApiTags("Configurações (admin)")
+@ApiBearerAuth()
 @Controller("configuracoes")
 export class ConfiguracoesController {
   @Get()
@@ -53,6 +56,8 @@ export class ConfiguracoesController {
   }
 }
 
+@ApiTags("Kenlo")
+@ApiBearerAuth()
 @Controller("kenlo")
 export class KenloController {
   constructor(private readonly supabase: SupabaseService) {}
@@ -60,6 +65,13 @@ export class KenloController {
   /** Sincroniza agora: com arquivo (CSV ou XML) ou baixando o feed configurado. */
   @SoAdmin()
   @Post("sincronizar")
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: { arquivo: { type: "string", format: "binary", description: "CSV ou XML do Kenlo (opcional: sem arquivo, baixa o feed)" }, inativar: { type: "string", example: "on" } },
+    },
+  })
   @UseInterceptors(FileInterceptor("arquivo", { limits: { fileSize: 4 * 1024 * 1024 } }))
   async sincronizar(@SessaoAtual() { db }: Sessao, @UploadedFile() arquivo: Express.Multer.File | undefined, @Body() f: Corpo) {
     let xml: string;

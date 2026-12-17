@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { existe, falhou } from "../comum/erro";
 import { type Sessao, SessaoAtual } from "../comum/sessao";
@@ -29,6 +30,8 @@ function dadosContato(f: Corpo) {
   };
 }
 
+@ApiTags("Contatos")
+@ApiBearerAuth()
 @Controller("contatos")
 export class ContatosController {
   /** Lista com filtros (busca, tipo, temperatura, origem, corretor). */
@@ -142,6 +145,8 @@ export class ContatosController {
   }
 }
 
+@ApiTags("Histórico (interações)")
+@ApiBearerAuth()
 @Controller("interacoes")
 export class InteracoesController {
   /** Anotação no histórico do contato e/ou do negócio. */
