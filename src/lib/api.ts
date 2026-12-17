@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
  * O Next.js só desenha as telas: todos os dados e regras passam pela API,
  * que recebe o token de acesso do usuário logado (Supabase Auth).
  */
-export const API_URL = (process.env.API_URL || "http://localhost:4000").replace(/\/+$/, "");
+// Sem API_URL: na Vercel usa a API de produção; no computador, a API local.
+export const API_URL = (process.env.API_URL?.trim() || (process.env.VERCEL ? "https://essense-crm-api.vercel.app" : "http://localhost:4000")).replace(/\/+$/, "");
 
 export class ErroApi extends Error {
   constructor(
