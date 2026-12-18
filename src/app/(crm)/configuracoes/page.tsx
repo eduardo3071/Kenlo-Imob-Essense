@@ -4,76 +4,21 @@ import { getSessao } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { BotaoEnviar } from "@/components/client";
 import { Cabecalho, Secao } from "@/components/ui";
-import { dataHora } from "@/lib/format";
 import type { Etapa } from "@/lib/types";
 
-type Importacao = { id: string; created_at: string; total: number | null; criados: number | null; atualizados: number | null; erros: number | null; mensagem: string | null };
-import { excluirEtapa, salvarEtapa, salvarFeed } from "./actions";
-import { Sincronizar } from "./sincronizar";
+import { excluirEtapa, salvarEtapa } from "./actions";
 
 export const metadata = { title: "Configurações" };
 
 export default async function Configuracoes() {
   const { isAdmin } = await getSessao();
   if (!isAdmin) redirect("/");
-  const cfg = await api<{ urlFeed: string; etapas: Etapa[]; importacoes: Importacao[] }>("/configuracoes");
-  const etapas = cfg.etapas;
-  const logs = { data: cfg.importacoes };
-  const urlFeed = cfg.urlFeed;
+  const { etapas } = await api<{ etapas: Etapa[] }>("/configuracoes");
 
   return (
     <>
-      <Cabecalho titulo="Configurações" subtitulo="Integração com o Kenlo, funil de vendas e captação de leads" />
+      <Cabecalho titulo="Configurações" subtitulo="Funil de vendas e captação de leads" />
       <div className="grid gap-6 xl:grid-cols-2">
-        <Secao titulo="Integração Kenlo Imob" className="scroll-mt-24 xl:col-span-2">
-          <div id="kenlo" className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-4">
-              <p className="text-sm text-grafite/70">
-                O CRM importa a carteira de imóveis pelo <b>feed XML</b> que o Kenlo gera para os portais. No Kenlo Imob, acesse a área de
-                integrações com portais e copie a URL do XML (formato VRSync / Viva Real–ZAP ou o XML de carga). A sincronização automática roda
-                todos os dias pela API do CRM (Vercel Cron).
-              </p>
-              <form action={salvarFeed} className="space-y-2">
-                <label className="block">
-                  <span className="rotulo">URL do feed XML</span>
-                  <input name="url" type="url" defaultValue={urlFeed} placeholder="https://…/xml/vrsync/….xml" className="campo font-mono text-xs" />
-                </label>
-                <BotaoEnviar className="btn-primario btn-sm">Salvar URL</BotaoEnviar>
-              </form>
-              <Sincronizar />
-            </div>
-            <div>
-              <p className="rotulo">Últimas sincronizações</p>
-              {(logs.data ?? []).length === 0 ? (
-                <p className="text-sm text-grafite/50">Nenhuma sincronização ainda.</p>
-              ) : (
-                <table className="tabela">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>Lidos</th>
-                      <th>Novos</th>
-                      <th>Atualiz.</th>
-                      <th>Erros</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(logs.data ?? []).map((l) => (
-                      <tr key={l.id} title={l.mensagem ?? ""}>
-                        <td className="whitespace-nowrap">{dataHora(l.created_at)}</td>
-                        <td>{l.total}</td>
-                        <td>{l.criados}</td>
-                        <td>{l.atualizados}</td>
-                        <td className={l.erros ? "text-red-600" : ""}>{l.erros}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        </Secao>
-
         <Secao titulo="Etapas do funil de vendas">
           <div className="space-y-2">
             {etapas.map((e) => (

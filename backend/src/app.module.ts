@@ -3,7 +3,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { AgendaController } from "./agenda/agenda.controller";
 import { AuthGuard } from "./comum/auth.guard";
 import { SupabaseService } from "./comum/supabase.service";
-import { ConfiguracoesController, KenloController } from "./configuracoes/configuracoes.controller";
+import { ConfiguracoesController } from "./configuracoes/configuracoes.controller";
 import { ContatosController, InteracoesController } from "./contatos/contatos.controller";
 import { ContratosController } from "./contratos/contratos.controller";
 import { EquipeController } from "./equipe/equipe.controller";
@@ -27,7 +27,6 @@ import { PropostasController } from "./propostas/propostas.controller";
     ContratosController,
     EquipeController,
     ConfiguracoesController,
-    KenloController,
     LeadsController,
   ],
   providers: [SupabaseService, { provide: APP_GUARD, useClass: AuthGuard }],

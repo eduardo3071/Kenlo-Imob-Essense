@@ -388,7 +388,7 @@ const listaImoveis = imoveis
     return {
       kenlo_id: k,
       codigo,
-      // Só os anúncios publicados no site seguem sincronizados pelo feed XML do Kenlo.
+      // Marca como "Importado do Kenlo" os anúncios que estavam ativos e publicados no site.
       origem: i.status === 'Ativo' && sim(i.site) ? 'kenlo' : 'manual',
       titulo: texto(i.titulo) || [texto(i.tipo) || 'Imóvel', bairro && `em ${bairro}`, quartos && `com ${quartos} quarto(s)`].filter(Boolean).join(' '),
       tipo: ou(i.tipo),
@@ -441,7 +441,7 @@ const listaImoveis = imoveis
     };
   });
 
-// Imóveis que o feed XML já trouxe (mesmo código, sem kenlo_id) são completados, não duplicados.
+// Imóveis que já estão no CRM (mesmo código, sem kenlo_id) são completados, não duplicados.
 let imoveisAdotados = new Set();
 if (!SIMULAR) {
   const { data: soltos } = await db.from('imoveis').select('codigo').is('kenlo_id', null).not('codigo', 'is', null).limit(10000);

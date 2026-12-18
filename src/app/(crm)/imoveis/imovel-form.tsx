@@ -18,11 +18,6 @@ export function ImovelForm({
   return (
     <form action={salvarImovel} className="grid gap-4 sm:grid-cols-4">
       {i && <input type="hidden" name="id" value={i.id} />}
-      {i?.origem === "kenlo" && (
-        <p className="rounded-xl bg-cobre-100 p-3 text-sm text-cobre-600 sm:col-span-4">
-          Este imóvel veio do Kenlo. A próxima sincronização pode sobrescrever dados como preço, descrição e fotos.
-        </p>
-      )}
       <Campo rotulo="Código">
         <input name="codigo" defaultValue={i?.codigo ?? ""} className="campo" placeholder="Ex.: AP0123" />
       </Campo>

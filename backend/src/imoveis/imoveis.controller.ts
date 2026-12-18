@@ -69,11 +69,8 @@ export class ImoveisController {
     if (vmax) q = q.lte(campoValor, vmax);
     if (p.origem) q = q.eq("origem", p.origem);
 
-    const [{ data, count }, ultima] = await Promise.all([
-      q,
-      db.from("importacoes").select("created_at,total").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    ]);
-    return { imoveis: (data ?? []) as Imovel[], total: count ?? 0, ultimaImportacao: ultima.data };
+    const { data, count } = await q;
+    return { imoveis: (data ?? []) as Imovel[], total: count ?? 0 };
   }
 
   /** Ficha do imóvel: negócios, agenda, interessados e proprietário. */

@@ -23,7 +23,6 @@ export class GeralController {
       supabase_configurado: this.supabase.configurado(),
       secret_configurada: this.supabase.secretConfigurada(),
       leads_token_configurado: Boolean(process.env.LEADS_API_TOKEN),
-      cron_configurado: Boolean(process.env.CRON_SECRET),
       node: process.version,
     };
   }

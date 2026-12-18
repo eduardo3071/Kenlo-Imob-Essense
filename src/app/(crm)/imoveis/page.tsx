@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Plus, RefreshCw, LayoutGrid, List } from "lucide-react";
-import { getEquipe, getSessao } from "@/lib/auth";
+import { Plus, LayoutGrid, List } from "lucide-react";
+import { getEquipe } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { Janela, SelectAuto } from "@/components/client";
 import { Cabecalho, Selo, Vazio, corStatusImovel } from "@/components/ui";
@@ -14,10 +14,9 @@ export const metadata = { title: "Imóveis" };
 export default async function ImoveisPage({ searchParams }: PageProps<"/imoveis">) {
   const sp = await searchParams;
   const p = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const { isAdmin } = await getSessao();
   const [equipe, r, proprietarios] = await Promise.all([
     getEquipe(),
-    api<{ imoveis: Imovel[]; total: number; ultimaImportacao: { created_at: string; total: number | null } | null }>("/imoveis", {
+    api<{ imoveis: Imovel[]; total: number}>("/imoveis", {
       busca: {
         ordem: p("ordem"),
         q: limparBusca(p("q")),
@@ -36,7 +35,6 @@ export default async function ImoveisPage({ searchParams }: PageProps<"/imoveis"
   const data = r.imoveis;
   const count = r.total;
   const props = { data: proprietarios };
-  const ultima = { data: r.ultimaImportacao };
   const imoveis = (data ?? []) as Imovel[];
   const modo = p("modo") === "lista" ? "lista" : "grade";
   const urlModo = (m: string) => `/imoveis?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string")) as Record<string, string>, modo: m })}`;
@@ -47,17 +45,11 @@ export default async function ImoveisPage({ searchParams }: PageProps<"/imoveis"
         titulo="Imóveis"
         subtitulo={
           <>
-            {count ?? 0} imóvel(is){" "}
-            {ultima.data && <>· última sincronização com o Kenlo em {new Date(ultima.data.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</>}
+            {count ?? 0} imóvel(is)
           </>
         }
         acoes={
           <>
-            {isAdmin && (
-              <Link href="/configuracoes#kenlo" className="btn-secundario">
-                <RefreshCw size={16} /> Sincronizar Kenlo
-              </Link>
-            )}
             <Janela titulo="Cadastrar imóvel" largura="max-w-4xl" botao={<><Plus size={16} /> Novo imóvel</>}>
               <ImovelForm equipe={equipe} proprietarios={(props.data ?? []).map((c) => ({ id: c.id, rotulo: c.nome }))} />
             </Janela>
@@ -123,7 +115,7 @@ export default async function ImoveisPage({ searchParams }: PageProps<"/imoveis"
       {imoveis.length === 0 ? (
         <Vazio
           titulo="Nenhum imóvel encontrado"
-          texto="Cadastre um imóvel ou importe a sua carteira do Kenlo em Configurações → Integração Kenlo."
+          texto="Cadastre um imóvel no botão Novo imóvel."
         />
       ) : modo === "grade" ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
